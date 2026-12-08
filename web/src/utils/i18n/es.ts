@@ -1,3 +1,4 @@
+import { isoUrl } from '../iso';
 import type { Translations } from './types';
 
 const es: Translations = {
@@ -32,8 +33,7 @@ const es: Translations = {
         description:
           'Imagen única. Stack de gráficos AMD/Intel de fábrica, drivers NVIDIA propietarios incluidos cuando el hardware los necesita. Sesiones Plasma Desktop, Plasma Mobile y Gamemode (gamescope + Steam) en el mismo boot.',
         upstream: 'anatase:stable',
-        downloadUrl:
-          'https://archive.org/download/yaguareteos-stable-20261019/yaguareteos-20261019-x86_64.iso',
+        downloadUrl: isoUrl,
       },
     ],
   },

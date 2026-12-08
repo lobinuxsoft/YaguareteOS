@@ -65,14 +65,15 @@ and deletes the local copy.
 - Requires `gh` authenticated, `ia` configured (`pip install internetarchive
   && ia configure`), `jq`, `curl`.
 
-## 4. Point the site at the new item
+## 4. The site follows on its own
 
-Update the download URL on the website (issue #3) and the README, and verify
-it before committing:
+Nothing to edit. When `publish_isos.sh` appends the ISO link to the release,
+the `release: edited` event redeploys the site (`pages.yml`), which picks the
+newest stable release whose ISO answers `206`. If none does, the site keeps
+the fallback in `web/src/utils/iso.ts`. To redeploy by hand:
 
 ```bash
-curl -sI -r 0-1023 "https://archive.org/download/<identifier>/<iso>" | head -1
-# expect: HTTP/1.1 206 Partial Content
+gh workflow run pages.yml
 ```
 
 ## Update verification

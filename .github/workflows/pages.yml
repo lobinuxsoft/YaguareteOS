@@ -15,6 +15,10 @@ on:
     paths:
       - 'web/**'
       - '.github/workflows/pages.yml'
+  # publish_isos.sh appends the ISO link to the release, which redeploys
+  # the site with it.
+  release:
+    types: [edited]
   workflow_dispatch:
 
 permissions: {}
@@ -48,6 +52,27 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
         working-directory: web
+
+      # Newest stable release whose ISO link answers 206; the site falls
+      # back to its built-in link if none does.
+      - name: Resolve latest ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for tag in $(gh release list -R "$GITHUB_REPOSITORY" -L 100 \
+                  --json tagName -q '.[].tagName | select(startswith("stable-"))'); do
+              url=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json body -q .body \
+                  | grep -oE 'https://archive\.org/download/[^ )]+\.iso' | head -1 || true)
+              [ -n "$url" ] || continue
+              status=$(curl -sI -r 0-1023 -o /dev/null -w '%{http_code}' -L "$url" || true)
+              if [ "$status" = 206 ]; then
+                  echo "ISO from ${tag}: ${url}"
+                  echo "PUBLIC_ISO_URL=${url}" >> "$GITHUB_ENV"
+                  exit 0
+              fi
+              echo "::warning::${tag} ISO answered ${status}, trying an older release"
+          done
+          echo "::warning::no published ISO found, keeping the built-in link"
 
       - name: Build Astro site
         run: pnpm build

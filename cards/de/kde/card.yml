@@ -240,6 +240,10 @@ postprocess: |
         /usr/lib/tmpfiles.d \
         /usr/libexec
 
+    # Disable the donation message module
+    kwriteconfig6 --file /etc/xdg/kded5rc \
+        --group Module-donationmessage --key autoload --type bool false
+
     # Plasma's defaults name the upstream apps; ours ship under org.yaguarete.*.
     sed -i \
         -e 's/=org\.kde\.ark\.desktop/=org.yaguarete.ArchiveManager.desktop/' \

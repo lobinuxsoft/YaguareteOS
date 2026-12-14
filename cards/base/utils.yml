@@ -23,6 +23,7 @@ packages:
   - fpaste
   - git-core
   - git-core-doc
+  - git-lfs
   - lrzsz
   - man-db
   - man-pages

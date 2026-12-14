@@ -97,10 +97,10 @@ else
     echo >&2 "Another Gamescope statistics session is already active"
 fi
 
-# hhd-output-select (HHD plugin) writes the user's chosen monitor here;
-# falls back to the handheld default (any output, eDP-1 panel) when unset.
-preferred_output="$(cat /etc/yaguarete/gamescope-preferred-output 2>/dev/null)"
-preferred_output="${preferred_output:-*,eDP-1}"
+# GAMESCOPE_PREFER_OUTPUT wins, then hhd-output-select's choice; the default
+# ranks unlisted (external) outputs ahead of common internal panels.
+preferred_output="${GAMESCOPE_PREFER_OUTPUT:-$(cat /etc/yaguarete/gamescope-preferred-output 2>/dev/null)}"
+preferred_output="${preferred_output:-*,eDP-1,LVDS-1,DSI-1}"
 
 gamescope_args=(
     --backend drm

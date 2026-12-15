@@ -1,27 +1,64 @@
 name: Publish YaguareteOS Flatpaks
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      flatpaks:
+        description: Space-separated card names (empty = all)
+        required: false
+        default: ''
+  # Daily: republish Qwen Code Desktop when QwenLM tags a new desktop release.
+  schedule:
+    - cron: '17 6 * * *'
 
 permissions:
   contents: read
 
+# Queue, never cancel: a daily check must not kill a multi-hour full publish.
 concurrency:
   group: publish-flatpaks
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
-    name: Build and publish the 9 YaguareteOS-owned flatpaks
+    name: Build and publish the YaguareteOS-owned flatpaks
     runs-on: ubuntu-26.04
 
     steps:
+      - name: Check for a new Qwen Code Desktop release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          INPUT_FLATPAKS: ${{ inputs.flatpaks }}
+        run: |
+          tag=$(gh api 'repos/QwenLM/qwen-code/releases?per_page=30' --jq \
+              '[.[] | select(.draft == false and .prerelease == false
+                and (.tag_name | startswith("desktop-v")))][0].tag_name')
+          echo "QWEN_DESKTOP_TAG=${tag}" >> "$GITHUB_ENV"
+          if [ "$EVENT" != schedule ]; then
+              echo "names=${INPUT_FLATPAKS}" >> "$GITHUB_OUTPUT"
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
+          published=$(curl -fsSL https://lobinuxsoft.github.io/YaguareteOS-flatpaks/qwen-code-desktop.tag || true)
+          if [ "$published" = "$tag" ]; then
+              echo "Qwen Code Desktop ${tag} is already published"
+              echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+              echo "Qwen Code Desktop: '${published}' -> ${tag}"
+              echo "names=qwen-code-desktop" >> "$GITHUB_OUTPUT"
+              echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout
+        if: steps.plan.outputs.run == 'true'
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
       - name: Install ludos
+        if: steps.plan.outputs.run == 'true'
         run: ./ludos/prepare.sh images
 
       # The runner image doesn't ship the flatpak or ostree CLIs --
@@ -30,11 +67,13 @@ jobs:
       # steps and the final GPG-verified pull do. The flatpak package does
       # not pull in the `ostree` binary.
       - name: Install flatpak and ostree CLIs
+        if: steps.plan.outputs.run == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak ostree
 
       - name: Free disk space
+        if: steps.plan.outputs.run == 'true'
         run: |
           sudo swapoff -a || true
           sudo rm -f /swapfile || true
@@ -50,6 +89,7 @@ jobs:
       # (write access), not the broad personal PAT -- see the key's title in
       # that repo's deploy key list if it ever needs rotating.
       - name: Set up deploy key for YaguareteOS-flatpaks
+        if: steps.plan.outputs.run == 'true'
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "${{ secrets.FLATPAKS_DEPLOY_KEY }}" > ~/.ssh/flatpaks_deploy_key
@@ -58,8 +98,11 @@ jobs:
           echo "GIT_SSH_COMMAND=ssh -i ~/.ssh/flatpaks_deploy_key -o IdentitiesOnly=yes" >> "$GITHUB_ENV"
 
       - name: Build, sign, and publish
+        if: steps.plan.outputs.run == 'true'
         env:
           FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
           FLATPAK_GPG_PASSWORD: ${{ secrets.FLATPAK_GPG_PASSWORD }}
           FLATPAKS_REPO_SSH_URL: git@github.com:lobinuxsoft/YaguareteOS-flatpaks.git
-        run: ./scripts/publish_flatpaks.sh
+          NAMES: ${{ steps.plan.outputs.names }}
+        # NAMES is unquoted on purpose: one argument per card name.
+        run: ./scripts/publish_flatpaks.sh $NAMES

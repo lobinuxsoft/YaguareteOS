@@ -32,6 +32,7 @@ build-deps:
   - binutils
   - tar
   - xz
+  - jq
   # The placeholder spec still goes through rpmbuild.
   - rpm-build
   - redhat-rpm-config
@@ -50,18 +51,20 @@ specs:
 postprocess: |-
   set -eux
 
-  # Downloaded here, not via files:, because ludos's flatpak file staging
-  # (_stage_flatpak_files in ludos/src/ludos/flatpaks.py) only copies local
-  # paths -- unlike regular cards, it has no HTTP source support, so a
-  # files: entry with a URL here always failed with "files entry ... is
-  # missing" no matter how the URL itself resolved.
-  curl -fsSL -o /tmp/qwen-code-desktop.deb \
-    https://github.com/QwenLM/qwen-code/releases/download/desktop-v0.26.4/Qwen-Code-Desktop_0.26.4_amd64.deb
-
-  # Pin (version + sha256) bumped by hand; check
-  # https://github.com/QwenLM/qwen-code/releases for newer desktop-vX tags.
-  sha256sum /tmp/qwen-code-desktop.deb | grep -q \
-    '^95525e1dbcf9a0e8007ac0613a1bc71e9fcad0ec0d86084fa0e42c17c3eac20c '
+  # Downloaded here: ludos's flatpak files: staging only copies local paths.
+  # Newest stable desktop-v* release, checked against the sha256 digest
+  # GitHub records for the asset; the scheduled publish rebuilds on a new tag.
+  # POSIX only: ludos runs this through the Containerfile's /bin/sh.
+  releases="$(curl -fsSL 'https://api.github.com/repos/QwenLM/qwen-code/releases?per_page=30')"
+  asset="$(printf '%s' "$releases" | jq -er '[.[] | select(.draft == false
+      and .prerelease == false and (.tag_name | startswith("desktop-v")))][0]
+    | .assets[] | select(.name | endswith("_amd64.deb"))
+    | "\(.browser_download_url) \(.digest)"')"
+  deb_url="${asset% *}"
+  deb_digest="${asset#* }"
+  case "$deb_digest" in sha256:*) ;; *) echo "no sha256 digest for $deb_url" >&2; exit 1 ;; esac
+  curl -fsSL -o /tmp/qwen-code-desktop.deb "$deb_url"
+  echo "${deb_digest#sha256:}  /tmp/qwen-code-desktop.deb" | sha256sum -c -
 
   extract_dir="$(mktemp -d)"
   ar p /tmp/qwen-code-desktop.deb data.tar.gz | tar -xz -C "$extract_dir"

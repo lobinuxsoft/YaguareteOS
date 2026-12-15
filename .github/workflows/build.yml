@@ -2,6 +2,10 @@ name: Build YaguareteOS (validation)
 
 on:
   workflow_dispatch: {}
+  # Weekly rebuild so cards that resolve their latest release (Claude
+  # Desktop, qwen CLI, FiraCode) reach :test without waiting for a merge.
+  schedule:
+    - cron: '0 5 * * 1'
   push:
     branches:
       - master

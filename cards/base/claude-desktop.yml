@@ -28,19 +28,27 @@ build-deps:
   - tar
   - xz
 
-files:
-  # Pin (version + sha256) bumped by hand; check
-  # https://downloads.claude.ai/claude-desktop/apt/stable/dists/stable/main/binary-amd64/Packages
-  - claude-desktop.deb::https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_4.29.0_amd64.deb
-
 postprocess: |-
   set -eux
 
-  sha256sum /files/claude-desktop.deb | grep -q \
-    '^4aa0f763d6c05ac79502392dd50f5d7f5c455b2f0a405d5bdf1554acd8342a89 '
+  # Newest version in Anthropic's APT index, checked against the index's SHA256.
+  apt_base=https://downloads.claude.ai/claude-desktop/apt/stable
+  curl -fsSL -o /tmp/claude-packages "$apt_base/dists/stable/main/binary-amd64/Packages"
+  claude_version="$(awk '/^Package: claude-desktop$/{p=1} /^$/{p=0}
+      p && /^Version:/{print $2}' /tmp/claude-packages | sort -V | tail -n1)"
+  # Paragraph mode: one APT stanza per record.
+  claude_entry="$(awk -v RS= -v v="$claude_version" \
+      '$0 ~ /^Package: claude-desktop\n/ && index($0, "\nVersion: " v "\n") {print; exit}' \
+      /tmp/claude-packages)"
+  claude_file="$(printf '%s\n' "$claude_entry" | awk '/^Filename:/{print $2}')"
+  claude_sha="$(printf '%s\n' "$claude_entry" | awk '/^SHA256:/{print $2}')"
+  test -n "$claude_file" && test -n "$claude_sha"
+  curl -fsSL -o /tmp/claude-desktop.deb "$apt_base/$claude_file"
+  echo "$claude_sha  /tmp/claude-desktop.deb" | sha256sum --check --strict
+  rm -f /tmp/claude-packages
 
   extract_dir="$(mktemp -d)"
-  ar p /files/claude-desktop.deb data.tar.xz | tar -xJ -C "$extract_dir" --no-same-owner
+  ar p /tmp/claude-desktop.deb data.tar.xz | tar -xJ -C "$extract_dir" --no-same-owner
 
   cp -a "$extract_dir/usr/lib/claude-desktop" /usr/lib/claude-desktop
   cp -a "$extract_dir/usr/share/icons/hicolor/." /usr/share/icons/hicolor/
@@ -61,7 +69,7 @@ postprocess: |-
       ln -snf ../lib/claude-desktop/resources/bin/ccd /usr/bin/ccd
   fi
 
-  rm -rf "$extract_dir"
+  rm -rf "$extract_dir" /tmp/claude-desktop.deb
 
   test -x /usr/lib/claude-desktop/claude-desktop
   test -L /usr/bin/claude-desktop

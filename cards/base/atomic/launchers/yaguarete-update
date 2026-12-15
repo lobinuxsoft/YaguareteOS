@@ -11,14 +11,23 @@ echo "Checking for a new YaguareteOS image..."
 pkexec /usr/libexec/yaguarete-update-helper
 status=$?
 
+# Apps update apart from the image; skip them only if auth was dismissed.
+flatpak_note=""
+if (( status != 126 && status != 127 )); then
+    echo "Updating Flatpak apps..."
+    if ! flatpak update -y --noninteractive; then
+        flatpak_note="\n\nSome Flatpak apps failed to update; the terminal output has the details."
+    fi
+fi
+
 case $status in
     0)
-        if kdialog --title "$title" --yesno "The update is downloaded and ready.\n\nReboot now to apply it?"; then
+        if kdialog --title "$title" --yesno "The update is downloaded and ready.${flatpak_note}\n\nReboot now to apply it?"; then
             exec qdbus-qt6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logoutAndReboot
         fi
         ;;
     10)
-        kdialog --title "$title" --msgbox "YaguareteOS is already up to date."
+        kdialog --title "$title" --msgbox "YaguareteOS is already up to date.${flatpak_note}"
         ;;
     126|127)
         # Authentication dismissed or refused: nothing to report.

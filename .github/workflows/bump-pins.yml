@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+#
+# Weekly: opens a PR bumping the firefox-mcp card's pinned downloads when
+# upstream has newer releases. The hashes stay committed and reviewed.
+name: Bump pinned downloads
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '30 5 * * 1'
+
+permissions: {}
+
+concurrency:
+  group: bump-pins
+  cancel-in-progress: false
+
+jobs:
+  firefox-mcp:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+
+      - name: Bump and open a PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          summary=$(scripts/bump_firefox_mcp.sh)
+          echo "$summary"
+          if git diff --quiet; then
+              exit 0
+          fi
+          branch="bump/firefox-mcp-$(date -u +%Y%m%d)"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+              echo "$branch already exists, leaving it for review"
+              exit 0
+          fi
+          git switch -c "$branch"
+          git -c user.name="YaguareteOS CI" -c user.email="ci@yaguareteos.invalid" \
+              commit -am "feat: bump firefox-mcp pins" -m "$summary"
+          git push origin "$branch"
+          gh pr create --base master --head "$branch" \
+              --title "feat: bump firefox-mcp pins" \
+              --body "$(printf 'Bumped by `scripts/bump_firefox_mcp.sh`; each download matched its publisher hash.\n\n%s\n\nReview the lockfile diff before merging.' "$summary")"

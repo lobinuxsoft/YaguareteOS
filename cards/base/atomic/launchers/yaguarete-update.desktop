@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Update System
-Comment=Download and stage the latest YaguareteOS image
+Comment=Stage the latest YaguareteOS image and update Flatpak apps
 Exec=/usr/bin/yaguarete-update
 Icon=system-software-update
 Terminal=true
 Categories=System;
-Keywords=update;upgrade;bootc;system;
+Keywords=update;upgrade;bootc;system;flatpak;apps;
 OnlyShowIn=KDE;
 StartupNotify=false

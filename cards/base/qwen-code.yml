@@ -16,19 +16,21 @@ packages:
 build-deps:
   - tar
 
-files:
-  # Pin (version + sha256) bumped by hand; check
-  # https://registry.npmjs.org/@qwen-code/qwen-code for newer releases.
-  - qwen-code.tgz::https://registry.npmjs.org/@qwen-code/qwen-code/-/qwen-code-0.26.4.tgz
-
 postprocess: |-
   set -eux
 
-  sha256sum /files/qwen-code.tgz | grep -q \
-    '^a7640f1c0656b7e54ea5995335ed6cc18ee219b8b4200fe8a6141cff148aaa89 '
+  # npm's `latest` tag, checked against the registry's sha512 integrity.
+  curl -fsSL -o /tmp/qwen-code.json https://registry.npmjs.org/@qwen-code/qwen-code/latest
+  qwen_tarball="$(node -e 'const d=require("/tmp/qwen-code.json").dist;
+      if (!d.integrity.startsWith("sha512-")) process.exit(1); console.log(d.tarball)')"
+  curl -fsSL -o /tmp/qwen-code.tgz "$qwen_tarball"
+  node -e 'const fs=require("fs"), c=require("crypto");
+      const want=require("/tmp/qwen-code.json").dist.integrity;
+      const got="sha512-"+c.createHash("sha512").update(fs.readFileSync("/tmp/qwen-code.tgz")).digest("base64");
+      if (got!==want) { console.error("qwen-code integrity mismatch"); process.exit(1); }'
 
   install -dm0755 /usr/lib/yaguarete-qwen-code
-  tar -xzf /files/qwen-code.tgz -C /usr/lib/yaguarete-qwen-code \
+  tar -xzf /tmp/qwen-code.tgz -C /usr/lib/yaguarete-qwen-code \
       --strip-components=1
 
   chmod 0755 /usr/lib/yaguarete-qwen-code/cli-entry.js
@@ -37,3 +39,4 @@ postprocess: |-
   node --check /usr/lib/yaguarete-qwen-code/cli-entry.js
   node --check /usr/lib/yaguarete-qwen-code/cli.js
   test -L /usr/bin/qwen
+  rm -f /tmp/qwen-code.json /tmp/qwen-code.tgz

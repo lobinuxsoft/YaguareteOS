@@ -21,11 +21,33 @@ set -euo pipefail
 # GIT_SSH_COMMAND / a loaded ssh-agent must already grant push access to that
 # repo (see .github/workflows/publish-flatpaks.yml for how CI sets this up).
 #
-# Usage: scripts/publish_flatpaks.sh [--no-push]
+# QWEN_DESKTOP_TAG, when set, is recorded as qwen-code-desktop.tag in the
+# repo so the scheduled run can tell whether a newer release exists.
+#
+# Usage: scripts/publish_flatpaks.sh [--no-push] [name...]   (default: all)
 
 cd "$(dirname "$0")/.."
 
 flatpak_names=(ark filelight gwenview kate kcalc okular qwen-code-desktop steam)
+
+no_push=0
+selected=()
+for arg in "$@"; do
+    case "$arg" in
+        --no-push) no_push=1 ;;
+        *)
+            if [[ " ${flatpak_names[*]} " != *" ${arg} "* ]]; then
+                echo "unknown flatpak: ${arg}" >&2
+                exit 1
+            fi
+            selected+=("$arg")
+            ;;
+    esac
+done
+# Unlisted apps keep their published refs: the repo is cloned, not rebuilt.
+if [ "${#selected[@]}" -gt 0 ]; then
+    flatpak_names=("${selected[@]}")
+fi
 
 repo_dir=$(mktemp -d)
 clone_dir=$(mktemp -d)
@@ -126,6 +148,10 @@ while IFS=/ read -r app_id arch branch; do
         || { echo "failed to sign ${app_id}/${arch}/${branch}" >&2; exit 1; }
 done < <(find "${repo_dir}/refs/heads/app" -type f -printf '%P\n')
 
+if [ -n "${QWEN_DESKTOP_TAG:-}" ] && [[ " ${flatpak_names[*]} " == *" qwen-code-desktop "* ]]; then
+    printf '%s\n' "${QWEN_DESKTOP_TAG}" > "${repo_dir}/qwen-code-desktop.tag"
+fi
+
 # Static deltas matter here: a classic ostree repo is fetched one HTTP request
 # per object, and installing a single KDE app from scratch cost ~6500 requests
 # (measured with the real flatpak client). Installing the six ISO apps in one
@@ -160,7 +186,7 @@ if [ "${verify_failed}" -ne 0 ]; then
     exit 1
 fi
 
-if [ "${1:-}" = "--no-push" ]; then
+if [ "${no_push}" -eq 1 ]; then
     echo "Built and signed at ${repo_dir}, not pushing (--no-push)."
     exit 0
 fi

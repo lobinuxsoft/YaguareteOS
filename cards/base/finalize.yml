@@ -20,3 +20,11 @@ postprocess: |
   
   # Force the client to regenerate this
   rm /etc/brlapi.key
+
+  # Rebuild every icon cache last: a cache written before later cards add
+  # icons hides them (hicolor shipped 4 KB for 175 icons, losing gamemode.svg).
+  for theme in /usr/share/icons/*/; do
+      if [ -f "${theme}index.theme" ]; then
+          gtk-update-icon-cache -f -q "$theme"
+      fi
+  done

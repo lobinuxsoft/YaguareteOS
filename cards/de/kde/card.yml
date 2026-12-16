@@ -267,6 +267,7 @@ postprocess: |
     cat > /usr/share/discover/yaguarete-featured.json <<'EOF'
     [
         "appstream://org.yaguarete.Steam",
+        "appstream://org.yaguarete.EpicGamesLauncher",
         "appstream://org.yaguarete.ArchiveManager",
         "appstream://org.yaguarete.DiskUsageAnalyzer",
         "appstream://org.yaguarete.ImageViewer",

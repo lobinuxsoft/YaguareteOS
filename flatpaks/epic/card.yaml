@@ -1,0 +1,35 @@
+version: 1
+
+flatpak:
+  id: org.yaguarete.EpicGamesLauncher
+  command: yaguarete-epic-games-launcher
+  finish-args: |-
+    --share=network
+    --device=all
+    --socket=x11
+    --socket=wayland
+    --socket=pulseaudio
+    --share=ipc
+    --allow=multiarch
+    --allow=devel
+    --talk-name=org.freedesktop.secrets
+    --talk-name=org.kde.StatusNotifierWatcher
+    --filesystem=xdg-run/tray-icon:create
+    --filesystem=~/Games:create
+    --env=GTK_USE_PORTAL=1
+
+build-deps:
+  - rpm-build
+  - rpmdevtools
+  - redhat-rpm-config
+  - flatpak-rpm-macros
+
+specs:
+  - spec: epic-games-launcher.spec
+    packages:
+      - yaguarete-epic-games-launcher
+    files:
+      - epic-games-launcher.spec
+      - yaguarete-epic-games-launcher
+      - test-yaguarete-epic-games-launcher.py
+      - org.yaguarete.EpicGamesLauncher.metainfo.xml

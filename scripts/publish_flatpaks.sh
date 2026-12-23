@@ -72,6 +72,14 @@ if [ -d "$clone_dir/objects" ]; then
     mkdir -p "$repo_dir"/refs/{heads,remotes,mirrors} "$repo_dir"/{tmp,state}
 fi
 
+# Retired apps leave the remote too; build-update-repo --prune drops their objects.
+while read -r app_id; do
+    if [ -d "${repo_dir}/refs/heads/app/${app_id}" ]; then
+        echo "Removing retired ${app_id} from the remote"
+        rm -r "${repo_dir}/refs/heads/app/${app_id:?}"
+    fi
+done < <(sed -E 's/#.*//; s/[[:space:]]+//g; /^$/d' cards/base/atomic/flatpak/yaguarete-flatpaks-retired.list)
+
 printf '%s' "${FLATPAK_GPG_PRIVATE_KEY}" | \
     gpg --batch --pinentry-mode loopback --passphrase "${FLATPAK_GPG_PASSWORD}" --import
 gpg_fingerprint=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
@@ -184,6 +192,7 @@ echo "=== Signing and updating the repo summary ==="
 preset_passphrase
 flatpak build-update-repo \
     --generate-static-deltas \
+    --prune \
     --gpg-sign="${gpg_fingerprint}" \
     --gpg-homedir="${gnupg_home}" \
     "${repo_dir}"

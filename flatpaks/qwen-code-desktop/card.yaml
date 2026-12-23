@@ -27,12 +27,12 @@ flatpak:
 
 files:
   - files/yaguarete-qwen-code-desktop
+  - files/release
 
 build-deps:
   - binutils
   - tar
   - xz
-  - jq
   # The placeholder spec still goes through rpmbuild.
   - rpm-build
   - redhat-rpm-config
@@ -52,19 +52,11 @@ postprocess: |-
   set -eux
 
   # Downloaded here: ludos's flatpak files: staging only copies local paths.
-  # Newest stable desktop-v* release, checked against the sha256 digest
-  # GitHub records for the asset; the scheduled publish rebuilds on a new tag.
-  # POSIX only: ludos runs this through the Containerfile's /bin/sh.
-  releases="$(curl -fsSL 'https://api.github.com/repos/QwenLM/qwen-code/releases?per_page=30')"
-  asset="$(printf '%s' "$releases" | jq -er '[.[] | select(.draft == false
-      and .prerelease == false and (.tag_name | startswith("desktop-v")))][0]
-    | .assets[] | select(.name | endswith("_amd64.deb"))
-    | "\(.browser_download_url) \(.digest)"')"
-  deb_url="${asset% *}"
-  deb_digest="${asset#* }"
-  case "$deb_digest" in sha256:*) ;; *) echo "no sha256 digest for $deb_url" >&2; exit 1 ;; esac
+  # files/release ("url sha256") is rewritten to the newest release by
+  # bump_deb.sh before a publish.
+  read -r deb_url deb_sha < files/release
   curl -fsSL -o /tmp/qwen-code-desktop.deb "$deb_url"
-  echo "${deb_digest#sha256:}  /tmp/qwen-code-desktop.deb" | sha256sum -c -
+  echo "$deb_sha  /tmp/qwen-code-desktop.deb" | sha256sum -c -
 
   extract_dir="$(mktemp -d)"
   ar p /tmp/qwen-code-desktop.deb data.tar.gz | tar -xz -C "$extract_dir"

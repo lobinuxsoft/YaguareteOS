@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh the Craft apps AI agents can use when flatpak apps change
+
+[Path]
+# An app folder appears or goes away on install and uninstall, per user
+# (where the launcher installs them) and system-wide.
+PathChanged=%h/.local/share/flatpak/app
+PathChanged=/var/lib/flatpak/app
+Unit=yaguarete-artcraft-agents.service
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Let AI agents use the Craft apps from the ArtCraft Launcher
+ConditionPathExists=/usr/bin/flatpak
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/yaguarete-artcraft-agents sync
+
+[Install]
+WantedBy=default.target

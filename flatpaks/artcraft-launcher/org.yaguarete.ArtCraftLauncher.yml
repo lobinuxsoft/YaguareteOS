@@ -55,7 +55,12 @@ modules:
       - install -Dm755 bin/craft-ai-mcp /app/bin/craft-ai-mcp
       - install -Dm644 share/applications/ai.storyteller.artcraft-launcher.desktop
           /app/share/applications/ai.storyteller.artcraft-launcher.desktop
-      - install -Dm644 share/metainfo/ai.storyteller.artcraft-launcher.metainfo.xml
+      # rename-icon renames the files and the .desktop entry but not the
+      # metainfo's stock icon, which appstreamcli compose then can't find.
+      - sed 's|<icon type="stock">ai.storyteller.artcraft-launcher</icon>|<icon type="stock">org.yaguarete.ArtCraftLauncher</icon>|'
+          share/metainfo/ai.storyteller.artcraft-launcher.metainfo.xml
+          | install -Dm644 /dev/stdin /app/share/metainfo/ai.storyteller.artcraft-launcher.metainfo.xml
+      - grep -qF '<icon type="stock">org.yaguarete.ArtCraftLauncher</icon>'
           /app/share/metainfo/ai.storyteller.artcraft-launcher.metainfo.xml
       - mkdir -p /app/share/icons /app/share/doc
       - cp -R share/icons/hicolor /app/share/icons/

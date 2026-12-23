@@ -21,16 +21,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Build and publish the YaguareteOS-owned flatpaks
+  plan:
+    name: Decide what to publish
     runs-on: ubuntu-26.04
+    outputs:
+      batches: ${{ steps.plan.outputs.batches }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
+      # Each batch is one publish job. A failed lookup only skips its own app.
       - name: Check for new Qwen Code Desktop and Claude releases
         id: plan
         env:
@@ -38,41 +39,53 @@ jobs:
           EVENT: ${{ github.event_name }}
           INPUT_FLATPAKS: ${{ inputs.flatpaks }}
         run: |
-          tag=$(gh api 'repos/QwenLM/qwen-code/releases?per_page=30' --jq \
-              '[.[] | select(.draft == false and .prerelease == false
-                and (.tag_name | startswith("desktop-v")))][0].tag_name')
-          echo "QWEN_DESKTOP_TAG=${tag}" >> "$GITHUB_ENV"
           if [ "$EVENT" != schedule ]; then
-              echo "names=${INPUT_FLATPAKS}" >> "$GITHUB_OUTPUT"
-              echo "run=true" >> "$GITHUB_OUTPUT"
+              echo "batches=$(jq -cn --arg names "$INPUT_FLATPAKS" '[$names]')" >> "$GITHUB_OUTPUT"
               exit 0
           fi
           pages=https://lobinuxsoft.github.io/YaguareteOS-flatpaks
-          names=()
-          published=$(curl -fsSL "${pages}/qwen-code-desktop.tag" || true)
-          if [ "$published" != "$tag" ]; then
-              echo "Qwen Code Desktop: '${published}' -> ${tag}"
-              names+=(qwen-code-desktop)
-          fi
-          # bump_deb.sh on a scratch copy: the build bumps the real manifest itself.
-          scratch=$(mktemp)
-          cp flatpaks/claude/org.yaguarete.Claude.yml "$scratch"
-          claude=$(flatpaks/claude/bump_deb.sh "$scratch")
-          published=$(curl -fsSL "${pages}/claude.version" || true)
-          if [ "$published" != "$claude" ]; then
-              echo "Claude: '${published}' -> ${claude}"
-              names+=(claude)
-          fi
-          if [ "${#names[@]}" -eq 0 ]; then
-              echo "Qwen Code Desktop ${tag} and Claude ${claude} are already published"
-              echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-              echo "names=${names[*]}" >> "$GITHUB_OUTPUT"
-              echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
+          batches=()
+          check() {
+              local name=$1 version_file=$2 latest=$3 published
+              if [ -z "$latest" ]; then
+                  echo "::error::${name}: could not read the latest version"
+                  return
+              fi
+              published=$(curl -fsSL "${pages}/${version_file}" || true)
+              echo "${name}: published '${published}', latest '${latest}'"
+              if [ "$published" != "$latest" ]; then
+                  batches+=("$name")
+              fi
+          }
+          # On scratch copies: each build bumps the real files itself.
+          scratch=$(mktemp -d)
+          cp flatpaks/claude/org.yaguarete.Claude.yml "$scratch/claude.yml"
+          claude=$(flatpaks/claude/bump_deb.sh "$scratch/claude.yml") || claude=
+          qwen=$(flatpaks/qwen-code-desktop/bump_deb.sh "$scratch/qwen") || qwen=
+          check claude claude.version "$claude"
+          check qwen-code-desktop qwen-code-desktop.tag "$qwen"
+          echo "batches=$(jq -cn '$ARGS.positional' --args "${batches[@]}")" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Build and publish (${{ matrix.names || 'all' }})
+    needs: plan
+    if: needs.plan.outputs.batches != '[]'
+    runs-on: ubuntu-26.04
+    # One app's broken build must not hold back the others; one at a time
+    # because they all push to the same gh-pages branch.
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        names: ${{ fromJSON(needs.plan.outputs.batches) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Install ludos
-        if: steps.plan.outputs.run == 'true'
         run: ./ludos/prepare.sh images
 
       # The runner image doesn't ship the flatpak or ostree CLIs --
@@ -81,13 +94,11 @@ jobs:
       # steps and the final GPG-verified pull do. The flatpak package does
       # not pull in the `ostree` binary.
       - name: Install flatpak and ostree CLIs
-        if: steps.plan.outputs.run == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder ostree
 
       - name: Free disk space
-        if: steps.plan.outputs.run == 'true'
         run: |
           sudo swapoff -a || true
           sudo rm -f /swapfile || true
@@ -103,7 +114,6 @@ jobs:
       # (write access), not the broad personal PAT -- see the key's title in
       # that repo's deploy key list if it ever needs rotating.
       - name: Set up deploy key for YaguareteOS-flatpaks
-        if: steps.plan.outputs.run == 'true'
         run: |
           mkdir -p ~/.ssh
           printf '%s\n' "${{ secrets.FLATPAKS_DEPLOY_KEY }}" > ~/.ssh/flatpaks_deploy_key
@@ -112,11 +122,11 @@ jobs:
           echo "GIT_SSH_COMMAND=ssh -i ~/.ssh/flatpaks_deploy_key -o IdentitiesOnly=yes" >> "$GITHUB_ENV"
 
       - name: Build, sign, and publish
-        if: steps.plan.outputs.run == 'true'
         env:
           FLATPAK_GPG_PRIVATE_KEY: ${{ secrets.FLATPAK_GPG_PRIVATE_KEY }}
           FLATPAK_GPG_PASSWORD: ${{ secrets.FLATPAK_GPG_PASSWORD }}
           FLATPAKS_REPO_SSH_URL: git@github.com:lobinuxsoft/YaguareteOS-flatpaks.git
-          NAMES: ${{ steps.plan.outputs.names }}
+          GH_TOKEN: ${{ github.token }}
+          NAMES: ${{ matrix.names }}
         # NAMES is unquoted on purpose: one argument per card name.
         run: ./scripts/publish_flatpaks.sh $NAMES

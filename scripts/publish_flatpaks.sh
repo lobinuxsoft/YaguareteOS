@@ -21,8 +21,9 @@ set -euo pipefail
 # GIT_SSH_COMMAND / a loaded ssh-agent must already grant push access to that
 # repo (see .github/workflows/publish-flatpaks.yml for how CI sets this up).
 #
-# QWEN_DESKTOP_TAG, when set, is recorded as qwen-code-desktop.tag in the
-# repo so the scheduled run can tell whether a newer release exists.
+# qwen-code-desktop is bumped to QwenLM's newest desktop release and its tag
+# lands in qwen-code-desktop.tag, so the scheduled run can tell whether a newer
+# one exists. GH_TOKEN, when set, authenticates that lookup.
 # claude is a flatpak-builder manifest, not a ludos card: it is bumped to the
 # newest .deb in Anthropic's APT index and that version lands in claude.version.
 #
@@ -129,6 +130,9 @@ for name in "${flatpak_names[@]}"; do
         continue
     fi
     card="flatpaks/${name}"
+    if [ "${name}" = qwen-code-desktop ]; then
+        qwen_tag=$("${card}/bump_deb.sh")
+    fi
     echo "=== Building ${card} ==="
     venv/bin/ludos build --force --flatpak "${card}" YaguareteOS.yml
     # Mount, export, and unmount must happen inside the SAME `buildah unshare`
@@ -167,8 +171,8 @@ while IFS=/ read -r app_id arch branch; do
         || { echo "failed to sign ${app_id}/${arch}/${branch}" >&2; exit 1; }
 done < <(find "${repo_dir}/refs/heads/app" -type f -printf '%P\n')
 
-if [ -n "${QWEN_DESKTOP_TAG:-}" ] && [[ " ${flatpak_names[*]} " == *" qwen-code-desktop "* ]]; then
-    printf '%s\n' "${QWEN_DESKTOP_TAG}" > "${repo_dir}/qwen-code-desktop.tag"
+if [ -n "${qwen_tag:-}" ]; then
+    printf '%s\n' "${qwen_tag}" > "${repo_dir}/qwen-code-desktop.tag"
 fi
 
 # Static deltas matter here: a classic ostree repo is fetched one HTTP request

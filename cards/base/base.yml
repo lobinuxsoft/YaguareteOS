@@ -71,6 +71,8 @@ packages:
   - openssh-clients
   - openssh-server
   - samba-client
+  # Claude Code's sandbox proxies network through it on the host (flatpaks/claude).
+  - socat
   - wireguard-tools
   - wpa_supplicant
   - ufw

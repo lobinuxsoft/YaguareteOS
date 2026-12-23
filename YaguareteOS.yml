@@ -54,6 +54,7 @@ cards:
   - cards/base/qwen-code
   - cards/base/firefox-mcp
   - cards/base/atomic
+  - cards/base/artcraft-agents
   - cards/base/scx
   - cards/drivers/nvidia/nvidia
   - cards/drivers/nvidia/nct

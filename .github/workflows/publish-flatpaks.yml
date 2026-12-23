@@ -8,7 +8,8 @@ on:
         required: false
         default: ''
   # Daily: republish Qwen Code Desktop when QwenLM tags a new desktop release,
-  # and Claude when Anthropic's APT index has a newer claude-desktop.
+  # Claude when Anthropic's APT index has a newer claude-desktop, and the
+  # ArtCraft Launcher when storytold/craft-launcher publishes a new release.
   schedule:
     - cron: '17 6 * * *'
 
@@ -32,7 +33,7 @@ jobs:
         uses: actions/checkout@v4
 
       # Each batch is one publish job. A failed lookup only skips its own app.
-      - name: Check for new Qwen Code Desktop and Claude releases
+      - name: Check for new Qwen Code Desktop, Claude and ArtCraft Launcher releases
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,8 +63,11 @@ jobs:
           cp flatpaks/claude/org.yaguarete.Claude.yml "$scratch/claude.yml"
           claude=$(flatpaks/claude/bump_deb.sh "$scratch/claude.yml") || claude=
           qwen=$(flatpaks/qwen-code-desktop/bump_deb.sh "$scratch/qwen") || qwen=
+          cp flatpaks/artcraft-launcher/org.yaguarete.ArtCraftLauncher.yml "$scratch/artcraft.yml"
+          artcraft=$(flatpaks/artcraft-launcher/bump_release.sh "$scratch/artcraft.yml") || artcraft=
           check claude claude.version "$claude"
           check qwen-code-desktop qwen-code-desktop.tag "$qwen"
+          check artcraft-launcher artcraft-launcher.version "$artcraft"
           echo "batches=$(jq -cn '$ARGS.positional' --args "${batches[@]}")" >> "$GITHUB_OUTPUT"
 
   publish:

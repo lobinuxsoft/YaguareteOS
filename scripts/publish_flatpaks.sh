@@ -26,12 +26,15 @@ set -euo pipefail
 # one exists. GH_TOKEN, when set, authenticates that lookup.
 # claude is a flatpak-builder manifest, not a ludos card: it is bumped to the
 # newest .deb in Anthropic's APT index and that version lands in claude.version.
+# artcraft-launcher is a flatpak-builder manifest too: it is bumped to the newest
+# storytold/craft-launcher release and that version lands in
+# artcraft-launcher.version.
 #
 # Usage: scripts/publish_flatpaks.sh [--no-push] [name...]   (default: all)
 
 cd "$(dirname "$0")/.."
 
-flatpak_names=(ark claude filelight gwenview kate kcalc okular qwen-code-desktop steam)
+flatpak_names=(ark artcraft-launcher claude filelight gwenview kate kcalc okular qwen-code-desktop steam)
 
 no_push=0
 selected=()
@@ -132,9 +135,25 @@ build_claude() {
     printf '%s\n' "${version}" > "${repo_dir}/claude.version"
 }
 
+# Repackages the launcher's own release tarball (MIT OR Apache-2.0).
+build_artcraft_launcher() {
+    local version
+    version=$(flatpaks/artcraft-launcher/bump_release.sh)
+    echo "=== Building flatpaks/artcraft-launcher (ArtCraft Launcher ${version}) ==="
+    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse --force-clean \
+        --default-branch=stable --repo="${repo_dir}" \
+        "$(mktemp -d)" flatpaks/artcraft-launcher/org.yaguarete.ArtCraftLauncher.yml
+    printf '%s\n' "${version}" > "${repo_dir}/artcraft-launcher.version"
+}
+
 for name in "${flatpak_names[@]}"; do
     if [ "${name}" = claude ]; then
         build_claude
+        continue
+    fi
+    if [ "${name}" = artcraft-launcher ]; then
+        build_artcraft_launcher
         continue
     fi
     card="flatpaks/${name}"

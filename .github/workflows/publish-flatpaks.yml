@@ -7,7 +7,8 @@ on:
         description: Space-separated card names (empty = all)
         required: false
         default: ''
-  # Daily: republish Qwen Code Desktop when QwenLM tags a new desktop release.
+  # Daily: republish Qwen Code Desktop when QwenLM tags a new desktop release,
+  # and Claude when Anthropic's APT index has a newer claude-desktop.
   schedule:
     - cron: '17 6 * * *'
 
@@ -25,7 +26,12 @@ jobs:
     runs-on: ubuntu-26.04
 
     steps:
-      - name: Check for a new Qwen Code Desktop release
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Check for new Qwen Code Desktop and Claude releases
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,21 +47,29 @@ jobs:
               echo "run=true" >> "$GITHUB_OUTPUT"
               exit 0
           fi
-          published=$(curl -fsSL https://lobinuxsoft.github.io/YaguareteOS-flatpaks/qwen-code-desktop.tag || true)
-          if [ "$published" = "$tag" ]; then
-              echo "Qwen Code Desktop ${tag} is already published"
+          pages=https://lobinuxsoft.github.io/YaguareteOS-flatpaks
+          names=()
+          published=$(curl -fsSL "${pages}/qwen-code-desktop.tag" || true)
+          if [ "$published" != "$tag" ]; then
+              echo "Qwen Code Desktop: '${published}' -> ${tag}"
+              names+=(qwen-code-desktop)
+          fi
+          # bump_deb.sh on a scratch copy: the build bumps the real manifest itself.
+          scratch=$(mktemp)
+          cp flatpaks/claude/org.yaguarete.Claude.yml "$scratch"
+          claude=$(flatpaks/claude/bump_deb.sh "$scratch")
+          published=$(curl -fsSL "${pages}/claude.version" || true)
+          if [ "$published" != "$claude" ]; then
+              echo "Claude: '${published}' -> ${claude}"
+              names+=(claude)
+          fi
+          if [ "${#names[@]}" -eq 0 ]; then
+              echo "Qwen Code Desktop ${tag} and Claude ${claude} are already published"
               echo "run=false" >> "$GITHUB_OUTPUT"
           else
-              echo "Qwen Code Desktop: '${published}' -> ${tag}"
-              echo "names=qwen-code-desktop" >> "$GITHUB_OUTPUT"
+              echo "names=${names[*]}" >> "$GITHUB_OUTPUT"
               echo "run=true" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Checkout
-        if: steps.plan.outputs.run == 'true'
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Install ludos
         if: steps.plan.outputs.run == 'true'
@@ -70,7 +84,7 @@ jobs:
         if: steps.plan.outputs.run == 'true'
         run: |
           sudo apt-get update
-          sudo apt-get install -y flatpak ostree
+          sudo apt-get install -y flatpak flatpak-builder ostree
 
       - name: Free disk space
         if: steps.plan.outputs.run == 'true'

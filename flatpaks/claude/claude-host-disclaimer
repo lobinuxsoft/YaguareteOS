@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Stands in for Desktop's resources/disclaimer (`disclaimer [opts] -- cmd args`).
+# Claude Code is a dev agent: it must see the host's shell, toolchains, gh and
+# keyring, not the runtime, so its binary runs on the host via flatpak-spawn.
+# Everything else goes straight to the real helper.
+set -euo pipefail
+
+real="$(dirname "$0")/disclaimer.real"
+
+opts=()
+while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
+    opts+=("$1")
+    shift
+done
+[ "$#" -gt 1 ] || exec "$real" "${opts[@]}" "$@"
+shift
+cmd=$1
+shift
+
+case "$cmd" in
+    */Claude/claude-code/*|*/Claude/claude-code-spare/*) ;;
+    *) exec "$real" "${opts[@]}" -- "$cmd" "$@" ;;
+esac
+
+state="${XDG_RUNTIME_DIR}/app/${FLATPAK_ID}"
+declare -A launch=()
+if [ -r "${state}/launch-env" ]; then
+    while IFS= read -r -d '' kv; do
+        launch["${kv%%=*}"]="${kv#*=}"
+    done < "${state}/launch-env"
+fi
+
+# Variables Desktop set for Claude Code (token, entrypoint, config dirs...),
+# minus the sandbox plumbing the host has its own copy of. A file, not
+# --env=, so the token never shows up in a command line.
+envfile=$(mktemp "${state}/host-env.XXXXXX")
+while IFS= read -r -d '' kv; do
+    key=${kv%%=*}
+    value=${kv#*=}
+    [[ $key =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    case "$key" in
+        PATH|LD_*|FLATPAK_*|ZYPAK_*|container|XDG_DATA_DIRS|XDG_CONFIG_DIRS|\
+        GIO_*|GTK_*|GST_*|GDK_*|PYTHON*|TMPDIR|SHLVL|_|PWD|OLDPWD) continue ;;
+    esac
+    if [ "${launch[$key]+set}" ] && [ "${launch[$key]}" = "$value" ]; then
+        continue
+    fi
+    printf 'export %s=%q\n' "$key" "$value"
+done < <(env -0) > "$envfile"
+
+# The real helper keeps its process-group handling; --watch-bus takes the host
+# process down with us.
+exec "$real" "${opts[@]}" -- flatpak-spawn --host --watch-bus --directory="$PWD" \
+    bash -c 'set -a; . "$1"; rm -f -- "$1"; shift; exec "$@"' bash "$envfile" "$cmd" "$@"

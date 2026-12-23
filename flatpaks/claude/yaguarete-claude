@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Snapshot of the sandbox's own environment: claude-host-disclaimer forwards
+# to the host only what Desktop adds on top of it.
+state="${XDG_RUNTIME_DIR}/app/${FLATPAK_ID}"
+mkdir -p "$state"
+(umask 077 && env -0 > "${state}/launch-env")
+
+exec zypak-wrapper /app/extra/claude-desktop/claude-desktop \
+    --ozone-platform-hint=auto "$@"

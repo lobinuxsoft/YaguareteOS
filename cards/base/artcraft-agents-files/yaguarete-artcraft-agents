@@ -80,8 +80,10 @@ code_entry() {
 }
 desktop_entry() {
     # Desktop runs MCP servers inside its sandbox; the gateway and the apps
-    # have to run on the host.
-    jq -cn --arg cmd "$gateway" '{command: "/usr/bin/flatpak-spawn", args: ["--host", $cmd, "--stdio"]}'
+    # have to run on the host. It starts them with a bare environment, and
+    # flatpak-spawn needs the session bus, always here inside a flatpak.
+    jq -cn --arg cmd "$gateway" '{command: "/usr/bin/flatpak-spawn", args: ["--host", $cmd, "--stdio"],
+        env: {DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/flatpak/bus"}}'
 }
 
 # Whether an entry is ours: it starts our gateway, directly or through

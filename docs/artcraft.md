@@ -43,7 +43,8 @@ again each time the gateway starts:
    flag, so its open window takes agents too however it was started.
 3. Registers `ArtCraft` -> `yaguarete-artcraft-mcp --stdio` in Claude Code
    (`~/.claude.json`, user scope) and, if `org.yaguarete.Claude` is installed,
-   in Claude Desktop (through `flatpak-spawn --host`). An `ArtCraft` entry
+   in Claude Desktop (through `flatpak-spawn --host`, with the session bus address
+   that Claude Desktop leaves out of an MCP server's environment). An `ArtCraft` entry
    that it didn't write, or a file that isn't valid JSON, is left alone.
 
 The launcher's own Settings › AI agents stays hidden (it needs the `AI-MCP`

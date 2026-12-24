@@ -33,10 +33,11 @@ From inside its sandbox the launcher leaves Flatpak apps out of that file
 a flatpak app is installed or removed (`yaguarete-artcraft-agents.path`), and
 again each time the gateway starts:
 
-1. Lists every installed `ai.storyteller.<app>` flatpak that has an
-   `<app>-cli` in `apps.json`, started as
+1. Lists every installed `ai.storyteller.<app>` flatpak (and SolidCraft,
+   `io.tangencylabs.solidcraft`) that has an `<app>-cli` in `apps.json`, started as
    `flatpak run --command=<app>-cli <id> mcp` with the list mounted read-only
-   and the `AI-MCP` flag on.
+   and the `AI-MCP` flag on. The options after `mcp` follow what the installed
+   version's CLI takes ([below](#options-per-app)).
 2. Gives each of those apps a per-user override:
    `--filesystem=host --device=all --share=network`, plus the same list and
    flag, so its open window takes agents too however it was started.
@@ -47,6 +48,18 @@ again each time the gateway starts:
 
 The launcher's own Settings › AI agents stays hidden (it needs the `AI-MCP`
 flag): from the sandbox it would only offer apps that aren't flatpaks.
+
+## Options per app
+
+| CLI | Options | Result |
+|---|---|---|
+| Has `--when-closed` (PhotoCraft, VectorCraft, MaterialCraft, TextureCraft) | `--when-closed headless` | The open window, or a session without one. The apps' own default is to open the app, which a flatpak can't do from here. |
+| Only automation roots (AniCraft 0.3.0, SoundCraft 0.21.0) | `--automation-read-root` and `--automation-write-root` | Always a session without a window. AniCraft doesn't start without them; without them SoundCraft can't open or save files. |
+| SolidCraft | `--allow-path` | A session without a window, or the open one once *Preferences › Assistant › Agents through MCP › Let AI agents connect* is on. |
+
+The folder is `ArtCraft/Agents/<App>` in the person's documents, the one the
+apps with `--when-closed` already use; `sync` creates it. An app that gains
+`--when-closed` in an update moves to the first row by itself.
 
 ## Turning it off
 

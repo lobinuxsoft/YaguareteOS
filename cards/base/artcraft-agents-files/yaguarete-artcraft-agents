@@ -10,7 +10,8 @@
 #   1. Writes ~/.config/ArtCraft/mcp/apps.json, the list the craft-ai-mcp
 #      gateway reads and each app checks before it takes an agent (that file
 #      is the consent: without it agents are off). Every installed app goes
-#      in, each started as `flatpak run --command=<app>-cli <id> mcp`.
+#      in, each started as `flatpak run --command=<app>-cli <id> mcp` plus the
+#      options its version needs to answer with its window closed.
 #   2. Gives every Craft app a per-user override with the whole filesystem,
 #      every device and the network, plus the list (read-only) and the
 #      AI-MCP flag, so its open window takes agents too, however it starts.
@@ -41,6 +42,8 @@ config_home=${XDG_CONFIG_HOME:-$HOME/.config}
 mcp_dir="${config_home}/ArtCraft/mcp"
 off_marker="${config_home}/yaguarete/artcraft-agents.off"
 claude_code_config="${HOME}/.claude.json"
+# Where every Craft app keeps its agents' files, one folder per app.
+agents_dir="$(xdg-user-dir DOCUMENTS 2>/dev/null || echo "${HOME}/Documents")/ArtCraft/Agents"
 desktop_config="${HOME}/.var/app/${desktop_id}/config/Claude/claude_desktop_config.json"
 
 quiet=0
@@ -77,13 +80,15 @@ code_entry() {
 }
 desktop_entry() {
     # Desktop runs MCP servers inside its sandbox; the gateway and the apps
-    # have to run on the host.
-    jq -cn --arg cmd "$gateway" '{command: "flatpak-spawn", args: ["--host", $cmd, "--stdio"]}'
+    # have to run on the host. It starts them with a bare environment, and
+    # flatpak-spawn needs the session bus, always here inside a flatpak.
+    jq -cn --arg cmd "$gateway" '{command: "/usr/bin/flatpak-spawn", args: ["--host", $cmd, "--stdio"],
+        env: {DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/flatpak/bus"}}'
 }
 
 # Whether an entry is ours: it starts our gateway, directly or through
 # flatpak-spawn. Anything else under the same name is the person's and stays.
-readonly ours_filter='(.command == $cmd) or (.command == "flatpak-spawn" and ((.args // []) | index($cmd)) != null)'
+readonly ours_filter='(.command == $cmd) or ((.command == "flatpak-spawn" or .command == "/usr/bin/flatpak-spawn") and ((.args // []) | index($cmd)) != null)'
 
 # Rewrites the JSON file $1 with jq filter $2 (extra jq args after it), in one
 # step. A file that doesn't parse is never touched.
@@ -137,16 +142,47 @@ unregister() {
     fi
 }
 
-# Installed Craft apps, one "<flatpak id>\t<installation>\t<app id>\t<cli>" per line.
+# "photocraft" -> "PhotoCraft", the spelling the apps use for their agent folder.
+display_name() {
+    local id=$1 stem
+    case "$id" in
+        *?craft)
+            stem=${id%craft}
+            echo "${stem^}Craft"
+            ;;
+        *) echo "${id^}" ;;
+    esac
+}
+
+# The options after `mcp` for app $1, whose CLI is the file $2, one per line.
+# Read from the CLI itself: an app gains the suite's options with an update.
+mcp_options() {
+    local id=$1 cli_file=$2 folder
+    folder="${agents_dir}/$(display_name "$id")"
+    if [ "$id" = solidcraft ]; then
+        printf '%s\n' --allow-path "$folder"
+    elif [[ $id != designcraft && $id != figcraft ]] && grep -aqF when-closed "$cli_file"; then
+        # Those two have the option too, but don't start without roots.
+        # The open window if there is one. A flatpak can't start its app from
+        # here, so without a window it works headless in its agent folder.
+        # No roots: they would make some apps ignore the open window.
+        printf '%s\n' --when-closed headless
+    elif grep -aqF automation-read-root "$cli_file"; then
+        # AniCraft doesn't start without roots; SoundCraft reaches no file.
+        printf '%s\n' --automation-read-root "$folder" --automation-write-root "$folder"
+    fi
+}
+
+# Installed Craft apps, one "<flatpak id>\t<installation>\t<app id>\t<cli>\t<cli file>" per line.
 craft_apps() {
     local app inst id loc cli seen=" "
     [ -x "$flatpak" ] || return 0
     while IFS=$'\t' read -r app inst; do
         case "$app" in
-            ai.storyteller.*) ;;
+            ai.storyteller.*) id=${app#ai.storyteller.} ;;
+            io.tangencylabs.solidcraft) id=solidcraft ;;
             *) continue ;;
         esac
-        id=${app#ai.storyteller.}
         # Ids agents can type (craft_ai_agents::valid_id); the launcher's own
         # copies and nightly builds are not apps.
         [[ $id =~ ^[a-z0-9-]{1,40}$ ]] || continue
@@ -165,7 +201,7 @@ craft_apps() {
         fi
         [ -n "$cli" ] || continue
         seen+="${id} "
-        printf '%s\t%s\t%s\t%s\n' "$app" "$inst" "$id" "$cli"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$app" "$inst" "$id" "$cli" "${loc}/files/bin/${cli}"
     done < <("$flatpak" list --app --columns=application,installation 2>/dev/null)
 }
 
@@ -175,15 +211,18 @@ agent_args() {
 }
 
 write_apps() {
-    local apps=$1 entries='[]' app inst id cli tmp
-    while IFS=$'\t' read -r app inst id cli; do
+    local apps=$1 entries='[]' app inst id cli cli_file tmp
+    while IFS=$'\t' read -r app inst id cli cli_file; do
         [ -n "$app" ] || continue
         local -a args=(run "$(scope_flag "$inst")" "--command=${cli}")
         mapfile -t -O "${#args[@]}" args < <(agent_args)
         args+=("$app" mcp)
+        mapfile -t -O "${#args[@]}" args < <(mcp_options "$id" "$cli_file")
+        # An app refuses, or ignores, a folder that doesn't exist.
+        mkdir -p "${agents_dir}/$(display_name "$id")" || warn "couldn't create the agent folder of ${id}"
         # Arguments through stdin: jq would take a leading -- as its own option.
-        entries=$(printf '%s\0' "${args[@]}" | jq -cRs --arg id "$id" --arg cmd "$flatpak" --argjson e "$entries" \
-            '$e + [{id: $id, name: "", command: $cmd, args: (split("\u0000") | .[:-1])}]')
+        entries=$(printf '%s\0' "${args[@]}" | jq -cRs --arg id "$id" --arg name "$(display_name "$id")" --arg cmd "$flatpak" --argjson e "$entries" \
+            '$e + [{id: $id, name: $name, command: $cmd, args: (split("\u0000") | .[:-1])}]')
     done <<< "$apps"
     mkdir -p "$mcp_dir"
     tmp=$(mktemp "${mcp_dir}/apps.json.XXXXXX")
@@ -193,8 +232,8 @@ write_apps() {
 }
 
 override_apps() {
-    local apps=$1 app inst id cli
-    while IFS=$'\t' read -r app inst id cli; do
+    local apps=$1 app
+    while IFS=$'\t' read -r app _; do
         [ -n "$app" ] || continue
         # Per-user overrides apply to system-wide installs too, without root.
         mapfile -t extra < <(agent_args)

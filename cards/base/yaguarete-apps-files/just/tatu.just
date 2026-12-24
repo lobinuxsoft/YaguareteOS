@@ -35,7 +35,7 @@
 install-tatu:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
 
     yg_info "Tatu — Steam backlog tracker install"
     yg_check_internet
@@ -132,7 +132,7 @@ install-tatu:
 update-tatu:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
     yg_info "Refreshing Tatu (keeps user library and config)"
     yg_check_internet
 
@@ -156,7 +156,7 @@ update-tatu:
 remove-tatu:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
     yg_warn "About to remove Tatu binary + .desktop + icon."
     yg_warn "Your library / config in $YG_CONFIG_DIR/tatu (or legacy $YG_CONFIG_DIR/game-progress-tracker) are preserved."
     yg_confirm "Continue?" || { yg_info "Aborted."; exit 0; }

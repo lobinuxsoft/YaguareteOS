@@ -2,7 +2,7 @@
 # YaguareteOS — shared helper library for `ujust install-*` recipes.
 #
 # Source this file from a recipe:
-#     source /usr/libexec/yaguarete/emu-helpers.sh
+#     source /usr/libexec/yaguarete/app-helpers.sh
 #
 # Then call `yg_*` helpers below. Variables are exported so the recipe
 # body can also reference them as ${YG_APPS_DIR}, etc.
@@ -34,26 +34,6 @@ yg_err()    { printf "\033[1;31m✗\033[0m %s\n" "$*" >&2; }
 # ---------------------------------------------------------------------
 # System detection
 # ---------------------------------------------------------------------
-
-# Returns "amd64" or "aarch64". Exits non-zero on unsupported arch.
-yg_arch() {
-    case "$(uname -m)" in
-        x86_64)  echo "amd64" ;;
-        aarch64) echo "aarch64" ;;
-        *)
-            yg_err "Unsupported architecture: $(uname -m)"
-            return 1
-            ;;
-    esac
-}
-
-# True if the CPU supports the x86-64-v3 microarchitecture
-# (AVX2 + SSE4.2). Lets recipes pick PGO variants when available.
-yg_supports_v3() {
-    [[ "$(uname -m)" == "x86_64" ]] || return 1
-    grep -qE "^flags.*\bavx2\b" /proc/cpuinfo && \
-    grep -qE "^flags.*\bsse4_2\b" /proc/cpuinfo
-}
 
 # True if running on a handheld device (Steam Deck / OneXFly / Ally /
 # Legion Go / GPD Win / Aya Neo / Claw / ROG Ally).
@@ -214,41 +194,23 @@ yg_refresh_desktop_db() {
 }
 
 # ---------------------------------------------------------------------
-# EmuDeck integration (optional — recipes degrade gracefully)
-# ---------------------------------------------------------------------
-
-# True if EmuDeck is installed (settings.sh present).
-yg_has_emudeck() {
-    [[ -f "$YG_CONFIG_DIR/EmuDeck/settings.sh" ]]
-}
-
-# Read a single setting from EmuDeck's settings.sh (e.g. yg_emudeck_setting
-# romsPath). Empty stdout if EmuDeck is absent or the key is undefined.
-yg_emudeck_setting() {
-    local key="$1"
-    yg_has_emudeck || return 0
-    bash -c "source '$YG_CONFIG_DIR/EmuDeck/settings.sh' && printf '%s' \"\$$key\"" 2>/dev/null
-}
-
-# ---------------------------------------------------------------------
 # Direct-execution guard
 # ---------------------------------------------------------------------
 
 if [[ "${BASH_SOURCE[0]}" == "${0:-}" ]]; then
     cat <<USAGE
-yaguarete emu-helpers.sh — sourceable helper library
+yaguarete app-helpers.sh — sourceable helper library
 
 Use from a ujust recipe:
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
 
 Exports: YG_APPS_DIR YG_BIN_DIR YG_DATA_DIR YG_CONFIG_DIR
          YG_DESKTOP_DIR YG_ICON_ROOT YG_OPT_DIR
 Provides: yg_info yg_ok yg_warn yg_err
-          yg_arch yg_supports_v3 yg_is_handheld
+          yg_is_handheld
           yg_check_internet yg_check_disk
           yg_confirm yg_pause yg_sudo yg_has_font
           yg_install_icon yg_remove_icon
           yg_download yg_refresh_desktop_db
-          yg_has_emudeck yg_emudeck_setting
 USAGE
 fi

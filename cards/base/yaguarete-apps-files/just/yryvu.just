@@ -1,9 +1,8 @@
 # YaguareteOS — install / update / remove Yryvu (Git client by lobinuxsoft).
 #
 # Yryvu is a Tauri 2 + SolidJS Git GUI maintained at lobinuxsoft/yryvu.
-# These recipes wrap the GitHub Release AppImage flow that the rest of
-# YaguareteOS already uses (see install-eden), so the wizard yafti can
-# offer it as a one-click install.
+# These recipes wrap the GitHub Release AppImage flow and add a
+# menu entry.
 #
 # Release naming (lobinuxsoft/yryvu releases):
 #   - Tag pattern:  yryvu-v<MAJOR>.<MINOR>.<PATCH>
@@ -16,7 +15,7 @@
 install-yryvu:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
 
     yg_info "Yryvu — Git client install"
     yg_check_internet
@@ -108,7 +107,7 @@ install-yryvu:
 update-yryvu:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
     yg_info "Refreshing Yryvu (keeps user config and repos)"
     yg_check_internet
 
@@ -133,7 +132,7 @@ update-yryvu:
 remove-yryvu:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
     yg_warn "About to remove Yryvu binary + .desktop + icon."
     yg_warn "Your Git repos and Yryvu config in $YG_CONFIG_DIR/yryvu are preserved."
     yg_confirm "Continue?" || { yg_info "Aborted."; exit 0; }

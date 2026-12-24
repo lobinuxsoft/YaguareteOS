@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 
-seed=/app/share/epic-games-launcher/EpicGamesLauncher-x86_64.AppImage
+seed=/app/extra/EpicGamesLauncher-x86_64.AppImage
 data_dir="${XDG_DATA_HOME:?Flatpak must set XDG_DATA_HOME}/epic-games-launcher"
 image="$data_dir/EpicGamesLauncher-x86_64.AppImage"
 marker="$data_dir/.initialized"

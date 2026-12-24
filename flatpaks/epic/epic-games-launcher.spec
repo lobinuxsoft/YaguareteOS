@@ -1,13 +1,12 @@
 %global debug_package %{nil}
 
 # To update, find the link of the launcher in the website below (changes per region).
-# Trace the redirect to find the new version for Source0
+# Trace the redirect to find the new version for Source0, and update the
+# extra-data in card.yaml to match
 # https://launcher.epicgames.com/
 
 %global __brp_strip %{nil}
 %global __brp_strip_comment_note %{nil}
-%global __requires_exclude_from ^%{_datadir}/epic-games-launcher/.*$
-%global __provides_exclude_from ^%{_datadir}/epic-games-launcher/.*$
 %global appstream_id org.yaguarete.EpicGamesLauncher
 %global upstream_commit gc4bf6af
 %global seed_sha256 a404d4e02e2f95cd1302a37afcaae1b6907a96f157d258d08086317d5253a2b8
@@ -38,9 +37,9 @@ Requires:       util-linux
 Requires:       xdg-utils
 
 %description
-Epic Games Launcher packaged with a private, writable AppImage. The bundled
-AppImage initializes each user's installation once and Epic's updater manages
-subsequent application updates inside the Flatpak sandbox.
+Epic Games Launcher packaged with a private, writable AppImage. Flatpak
+downloads it from Epic on install. It initializes each user's installation
+once, and Epic's updater manages later updates inside the sandbox.
 
 %prep
 %setup -q -c -T
@@ -51,10 +50,9 @@ mkdir -p tmp
 TMPDIR="$PWD/tmp" ./bootstrap.AppImage --appimage-extract > /dev/null
 
 %build
-# The upstream application is shipped prebuilt.
+# The AppImage is only unpacked here for its icons and desktop entry.
 
 %install
-install -Dm0644 %{SOURCE0} %{buildroot}%{_datadir}/epic-games-launcher/EpicGamesLauncher-x86_64.AppImage
 install -Dm0755 %{SOURCE1} %{buildroot}%{_bindir}/yaguarete-epic-games-launcher
 
 desktop=squashfs-root/usr/share/applications/epic-games-launcher.desktop
@@ -78,11 +76,9 @@ bash -n %{buildroot}%{_bindir}/yaguarete-epic-games-launcher
 YAGUARETE_EPIC_LAUNCHER=%{buildroot}%{_bindir}/yaguarete-epic-games-launcher python3 %{SOURCE2}
 desktop-file-validate %{buildroot}%{_datadir}/applications/%{appstream_id}.desktop
 appstream-util validate-relax --nonet %{buildroot}%{_metainfodir}/%{appstream_id}.metainfo.xml
-echo '%{seed_sha256}  %{buildroot}%{_datadir}/epic-games-launcher/EpicGamesLauncher-x86_64.AppImage' | sha256sum --check --strict
 
 %files
 %{_bindir}/yaguarete-epic-games-launcher
-%{_datadir}/epic-games-launcher/
 %{_datadir}/applications/%{appstream_id}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{appstream_id}.png
 %{_metainfodir}/%{appstream_id}.metainfo.xml

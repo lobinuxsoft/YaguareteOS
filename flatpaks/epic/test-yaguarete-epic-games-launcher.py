@@ -10,7 +10,7 @@ import unittest
 
 
 LAUNCHER = Path(os.environ.get("YAGUARETE_EPIC_LAUNCHER", "yaguarete-epic-games-launcher"))
-SEED_PATH = "/app/share/epic-games-launcher/EpicGamesLauncher-x86_64.AppImage"
+SEED_PATH = "/app/extra/EpicGamesLauncher-x86_64.AppImage"
 
 
 class BootstrapTests(unittest.TestCase):

@@ -7,6 +7,8 @@ packages:
     # Atomic boot
     - bootupd
     - jq
+    # Signs the kernel and boot loaders with our key
+    - sbsigntools
 
     # Package management
     - dnf5-plugins
@@ -87,6 +89,8 @@ specs:
 
 files:
   - keys/yaguarete-mok-ca.crt
+  # Empty in the repo; build.yml writes the real key on the runner.
+  - keys/secure-boot.key
   - keys/yaguarete-cosign.pub
   - keys/yaguarete-gpg.pub.asc
   - keys/anatase-gpg.pub.asc
@@ -422,10 +426,35 @@ postprocess: |
     rm -rf /usr/lib/ostree-boot
     mv /boot /usr/lib/ostree-boot
 
-    # Add our key to the image
+    # The kernel, GRUB and fwupd come prebuilt and signed by Anatase. Replace
+    # those signatures with ours, the one the installer offers for enrollment.
+    # Kernel modules keep theirs: the kernel carries the key that checks them.
+    mok_cert=/files/keys/yaguarete-mok-ca.crt
+    if [ -s /files/keys/secure-boot.key ]; then
+        find /usr/lib/modules /usr/lib/ostree-boot /usr/lib/efi /usr/libexec/fwupd/efi \
+            -type f \( -name 'vmlinuz*' -o -iname 'grub*.efi' -o -name 'fwupd*.efi.signed' \) \
+            > /tmp/secure-boot-files
+        for required in '/vmlinuz$' '/grubx64.efi$' '/fwupdx64.efi.signed$'; do
+            grep -q "${required}" /tmp/secure-boot-files
+        done
+        while IFS= read -r efi_file; do
+            while sbverify --list "${efi_file}" 2>/dev/null | grep -q '^signature'; do
+                sbattach --remove "${efi_file}"
+            done
+            sbsign --key /files/keys/secure-boot.key --cert "${mok_cert}" \
+                --output /tmp/secure-boot-signed "${efi_file}"
+            sbverify --cert "${mok_cert}" /tmp/secure-boot-signed
+            cat /tmp/secure-boot-signed > "${efi_file}"
+        done < /tmp/secure-boot-files
+        rm -f /tmp/secure-boot-files /tmp/secure-boot-signed
+    else
+        echo "warning: no Secure Boot key, keeping Anatase's signatures" >&2
+    fi
+
+    # Certificate offered for enrollment
     mkdir -p /usr/lib/ludos/efi
     openssl x509 \
-        -in /files/keys/yaguarete-mok-ca.crt \
+        -in "${mok_cert}" \
         -outform DER \
         -out /usr/lib/ludos/efi/YAGUARETE-KEY-ENROLLME.der
 
@@ -453,7 +482,7 @@ postprocess: |
     done
 
     # Allow forcing bootupd to update efi by bumping dist
-    dist=1
+    dist=2
     install -d "/usr/lib/efi/yaguarete/${dist}/EFI"
 
     if command -v bootupctl >/dev/null; then

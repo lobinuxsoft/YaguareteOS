@@ -5,8 +5,9 @@
 // /YaguareteOS base prefix.
 
 const navBarLinks = [
-  { name: 'Variants', url: '#variants' },
-  { name: 'Stack', url: '#stack' },
+  { name: "What's included", url: '#includes' },
+  { name: "Who it's for", url: '#audience' },
+  { name: 'Download', url: '#variants' },
   { name: 'FAQ', url: '#faq' },
 ];
 

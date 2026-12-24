@@ -1,8 +1,10 @@
 ---
-import HeroSection from '@components/sections/landing/HeroSection.astro';
 import FeaturesGeneral from '@components/sections/features/FeaturesGeneral.astro';
 import FAQ from '@components/sections/misc/FAQ.astro';
 import PrimaryCTA from '@components/ui/buttons/PrimaryCTA.astro';
+import SecondaryCTA from '@components/ui/buttons/SecondaryCTA.astro';
+import Icon from '@components/ui/icons/Icon.astro';
+import { iso, isoDate, isoSize } from '@utils/iso';
 import type { Translations } from '@utils/i18n/types';
 
 interface Props {
@@ -10,85 +12,100 @@ interface Props {
 }
 
 const { t } = Astro.props;
+const locale = Astro.currentLocale === 'en' ? 'en-US' : 'es-AR';
+const repo = 'https://github.com/lobinuxsoft/YaguareteOS';
 
-const heroTitle = `<span class="text-orange-500 dark:text-orange-400">${t.hero.titlePrefix}</span>${t.hero.titleSuffix}`;
+const isoFacts = [
+  { label: t.download.versionLabel, value: iso.version },
+  { label: t.download.sizeLabel, value: isoSize(locale) },
+  { label: t.download.dateLabel, value: isoDate(locale) },
+  { label: t.download.archLabel, value: 'x86_64, UEFI' },
+].filter(fact => fact.value);
+
+const wrap =
+  'mx-auto max-w-[85rem] px-4 py-10 sm:px-6 lg:px-8 lg:py-14 2xl:max-w-full';
+const card =
+  'rounded-2xl border border-neutral-700/60 bg-neutral-950/70 p-6 backdrop-blur-md';
+const heading =
+  'text-2xl font-bold text-balance text-neutral-100 md:text-3xl lg:text-4xl';
+const code =
+  'block overflow-x-auto rounded-lg border border-neutral-700/60 bg-neutral-900 px-3 py-2 font-mono text-xs whitespace-pre text-neutral-200';
 ---
 
-{/* Hero is wrapped so BackgroundScroller's IntersectionObserver can pick it
-    up as #hero. The side-column image prop is intentionally omitted: the
-    fullscreen wallpaper behind the page already serves as the hero visual. */}
-<section id="hero">
-  <HeroSection
-    title={heroTitle}
-    subTitle={t.hero.subTitle}
-    primaryBtn={t.hero.primaryBtn}
-    primaryBtnURL={t.hero.primaryBtnUrl}
-  />
-</section>
-
-{/* Variants */}
+{/* No side image: the fullscreen wallpaper behind the page is the visual. */}
 <section
-  id="variants"
-  class="mx-auto max-w-[85rem] px-4 py-10 sm:px-6 lg:px-8 lg:py-14 2xl:max-w-full"
+  id="hero"
+  class="mx-auto max-w-[85rem] px-4 py-14 sm:px-6 lg:px-8 2xl:max-w-full"
 >
-  <div class="mb-10 max-w-2xl">
-    <h2 class="text-2xl font-bold text-neutral-100 md:text-3xl lg:text-4xl">
-      {t.variants.title}
-    </h2>
-    <p class="mt-2 text-neutral-300">{t.variants.subTitle}</p>
+  <a
+    href="#variants"
+    class="inline-flex items-center gap-x-2 rounded-full border border-neutral-700/60 bg-neutral-950/60 px-3 py-1 text-xs font-medium text-neutral-200 outline-hidden transition hover:border-orange-400 focus-visible:ring-2 focus-visible:ring-orange-400"
+  >
+    <span class="size-2 rounded-full bg-orange-400" aria-hidden="true"></span>
+    {t.hero.badge}{iso.version && ` · ${iso.version}`}
+  </a>
+  <h1
+    class="mt-5 text-4xl font-bold tracking-tight text-neutral-200 lg:text-6xl lg:leading-tight"
+  >
+    <span class="text-orange-400">{t.hero.titlePrefix}</span>{
+      t.hero.titleSuffix
+    }
+  </h1>
+  <p
+    class="mt-3 max-w-2xl text-lg leading-relaxed text-pretty text-neutral-300"
+  >
+    {t.hero.subTitle}
+  </p>
+  <div class="mt-7 flex flex-col gap-3 sm:flex-row">
+    <PrimaryCTA title={t.hero.primaryBtn} url="#variants" />
+    <SecondaryCTA title={t.hero.secondaryBtn} url="#includes" />
   </div>
-
-  <ul class="mx-auto grid max-w-md gap-6">
+  <dl
+    class="mt-10 grid max-w-3xl grid-cols-2 gap-x-6 gap-y-5 border-t border-neutral-700/60 pt-6 md:grid-cols-4"
+  >
     {
-      t.variants.cards.map(variant => (
-        <li class="flex flex-col rounded-2xl border border-neutral-700/60 bg-neutral-950/60 p-6 shadow-2xl shadow-black/30 backdrop-blur-md">
-          <h3 class="font-mono text-sm font-bold break-all text-orange-400">
-            {variant.name}
-          </h3>
-          <p class="mt-1 text-sm font-medium text-neutral-100">{variant.tag}</p>
-          <p class="mt-3 grow text-sm text-neutral-300">
-            {variant.description}
-          </p>
-          <dl class="mt-4 text-xs">
-            <dt class="text-neutral-400">{t.variants.upstreamLabel}</dt>
-            <dd class="font-mono text-neutral-200">{variant.upstream}</dd>
-          </dl>
-          <div class="mt-5">
-            {variant.downloadUrl ? (
-              <a
-                href={variant.downloadUrl}
-                rel="noopener"
-                class="inline-flex w-full items-center justify-center gap-x-2 rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-neutral-950 transition hover:bg-orange-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
-              >
-                {t.variants.downloadLabel}
-              </a>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  title={t.variants.pendingNote}
-                  class="inline-flex w-full cursor-not-allowed items-center justify-center gap-x-2 rounded-lg border border-neutral-700 bg-neutral-800/60 px-3 py-2 text-sm font-medium text-neutral-400"
-                >
-                  {t.variants.downloadLabel}
-                </button>
-                <p class="mt-2 text-[0.7rem] leading-snug text-neutral-500">
-                  {t.variants.pendingNote}
-                </p>
-              </>
-            )}
-          </div>
-        </li>
+      t.hero.facts.map(fact => (
+        <div>
+          <dt class="text-xs text-neutral-400">{fact.label}</dt>
+          <dd class="mt-1 text-sm font-semibold text-neutral-100">
+            {fact.value}
+          </dd>
+        </div>
       ))
     }
-  </ul>
-
-  <p class="mt-6 text-sm text-neutral-400">{t.variants.cosignNote}</p>
+  </dl>
 </section>
 
-{/* Stack — replaces the previous Soberanía / Herencia blocks with a single
-    short section: Anatase underneath, dev + gaming on top. */}
+<section id="includes" class={wrap}>
+  <h2 class={heading}>{t.includes.title}</h2>
+  <p class="mt-2 max-w-2xl text-neutral-300">{t.includes.subTitle}</p>
+  <div class="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+    {
+      t.includes.groups.map(group => (
+        <div class={card}>
+          <h3 class="flex items-center gap-x-3 text-lg font-bold text-neutral-100 [&_svg]:size-6 [&_svg]:shrink-0 [&_svg]:text-orange-400!">
+            <Icon name={group.svg} />
+            {group.title}
+          </h3>
+          <ul class="mt-4 space-y-3 text-sm">
+            {group.items.map(item => (
+              <li>
+                <span class="font-semibold text-neutral-100">{item.name}</span>
+                <span class="block text-neutral-300">{item.detail}</span>
+              </li>
+            ))}
+          </ul>
+          {group.note && (
+            <p class="mt-4 border-t border-neutral-700/60 pt-3 text-xs text-neutral-400">
+              {group.note}
+            </p>
+          )}
+        </div>
+      ))
+    }
+  </div>
+</section>
+
 <div id="stack">
   <FeaturesGeneral
     title={t.stack.title}
@@ -97,7 +114,113 @@ const heroTitle = `<span class="text-orange-500 dark:text-orange-400">${t.hero.t
   />
 </div>
 
-{/* FAQ */}
+<section id="audience" class={wrap}>
+  <h2 class={heading}>{t.audience.title}</h2>
+  <div class="mt-8 grid gap-5 lg:grid-cols-2">
+    {
+      t.audience.cards.map(item => (
+        <div class:list={[card, 'flex flex-col']}>
+          <h3 class="text-xl font-bold text-neutral-100">{item.title}</h3>
+          <p class="mt-1 text-neutral-300">{item.intro}</p>
+          <ul class="mt-4 grow list-disc space-y-2 ps-5 text-sm text-neutral-200 marker:text-orange-400">
+            {item.points.map(point => (
+              <li>{point}</li>
+            ))}
+          </ul>
+          {item.note && (
+            <p class="mt-5 border-t border-neutral-700/60 pt-4 text-sm text-neutral-300">
+              {item.note}
+            </p>
+          )}
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+{/* Keeps the #variants anchor that older links use. */}
+<section id="variants" class={wrap}>
+  <h2 class={heading}>{t.download.title}</h2>
+  <p class="mt-2 max-w-2xl text-neutral-300">{t.download.subTitle}</p>
+
+  <div class="mt-8 grid gap-5 lg:grid-cols-2">
+    <div class={card}>
+      <dl class="grid grid-cols-2 gap-4">
+        {
+          isoFacts.map(fact => (
+            <div>
+              <dt class="text-xs text-neutral-400">{fact.label}</dt>
+              <dd class="mt-1 text-sm font-semibold text-neutral-100">
+                {fact.value}
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+      {
+        iso.sha256 && (
+          <>
+            <p class="mt-4 text-xs text-neutral-400">SHA-256</p>
+            <p class="mt-1 font-mono text-xs break-all text-neutral-200">
+              {iso.sha256}
+            </p>
+          </>
+        )
+      }
+      <a
+        href={iso.url}
+        rel="noopener"
+        class="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-orange-400 px-4 py-3 text-sm font-bold text-neutral-950 outline-hidden transition hover:bg-orange-300 focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
+      >
+        {t.download.button}
+      </a>
+      <p class="mt-4 text-sm text-neutral-300">{t.download.updateNote}</p>
+      <a
+        href={`${repo}/releases`}
+        class="mt-3 inline-block text-sm text-orange-400 underline underline-offset-4 hover:text-orange-300"
+      >
+        {t.download.releases}
+      </a>
+    </div>
+
+    <ol class:list={[card, 'space-y-6']}>
+      {
+        t.download.steps.map((step, i) => (
+          <li class="flex gap-x-4">
+            <span
+              class="flex size-8 shrink-0 items-center justify-center rounded-full border border-orange-400 text-sm font-bold text-orange-400"
+              aria-hidden="true"
+            >
+              {i + 1}
+            </span>
+            <div class="min-w-0">
+              <h3 class="font-bold text-neutral-100">{step.title}</h3>
+              <p class="mt-1 text-sm text-neutral-300">{step.content}</p>
+              {step.code && (
+                <code class:list={[code, 'mt-2']}>{step.code}</code>
+              )}
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+
+  <div class:list={[card, 'mt-5']}>
+    <h3 class="font-bold text-neutral-100">{t.download.rebaseTitle}</h3>
+    <p class="mt-1 text-sm text-neutral-300">{t.download.rebaseText}</p>
+    <code class:list={[code, 'mt-3']}
+      >sudo bootc switch ghcr.io/lobinuxsoft/yaguareteos:stable</code
+    >
+    <a
+      href={`${repo}/blob/master/cards/base/atomic/keys/yaguarete-cosign.pub`}
+      class="mt-3 inline-block text-sm text-orange-400 underline underline-offset-4 hover:text-orange-300"
+    >
+      {t.download.keyLink}
+    </a>
+  </div>
+</section>
+
 <div id="faq">
   <FAQ
     title={t.faq.title}

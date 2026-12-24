@@ -34,7 +34,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-flatpak_names=(ark artcraft-launcher claude filelight gwenview kate kcalc okular qwen-code-desktop steam)
+flatpak_names=(ark artcraft-launcher claude epic filelight gwenview kate kcalc okular qwen-code-desktop steam)
 
 no_push=0
 selected=()

@@ -15,7 +15,7 @@ _antigravity_apt_base := "https://us-central1-apt.pkg.dev/projects/antigravity-a
 install-antigravity-ide:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
 
     yg_info "Antigravity IDE — install"
     yg_check_internet
@@ -170,7 +170,7 @@ update-antigravity-ide:
 remove-antigravity-ide:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
     yg_warn "About to remove the Antigravity IDE binary, launcher and icon."
     yg_warn "Your config and auth at $YG_CONFIG_DIR/antigravity is preserved."
     yg_confirm "Continue?" || { yg_info "Aborted."; exit 0; }

@@ -71,7 +71,7 @@ const es: Translations = {
           { name: 'Git, Git LFS y Podman', detail: 'versiones y contenedores' },
           {
             name: 'kitty y zsh',
-            detail: 'con FiraCode; el estilo se aplica con un comando',
+            detail: 'terminal, con la fuente FiraCode',
           },
           {
             name: 'Spaces',
@@ -116,10 +116,12 @@ const es: Translations = {
       {
         title: 'A un comando',
         svg: 'arrowRight',
-        note: 'Se instalan con ujust, por ejemplo: ujust install-decky.',
+        note: 'Se activan con ujust, por ejemplo: ujust yaguarete-setup-shell.',
         items: [
-          { name: 'Decky Loader', detail: 'complementos para Steam' },
-          { name: 'EmuDeck y Eden', detail: 'emulación' },
+          {
+            name: 'Terminal lista',
+            detail: 'zsh, Powerlevel10k y kitty ya configurados',
+          },
           { name: 'IA local', detail: 'un modelo en tu equipo, para VS Code' },
         ],
       },

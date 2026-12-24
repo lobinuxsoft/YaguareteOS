@@ -69,9 +69,6 @@ It asks for a one-time password. Reboot, choose **Enroll MOK** in the blue scree
 The Flatpak apps are downloaded on the first boots with a network connection. More tools are one `ujust` recipe away; run `ujust --list` to see them all:
 
 ```bash
-ujust install-decky             # Decky Loader
-ujust install-emudeck           # EmuDeck
-ujust install-eden              # Eden
 ujust yaguarete-setup-shell     # zsh + Powerlevel10k + kitty
 ujust yaguarete-setup-local-ai  # llama.cpp server and a model, for VS Code
 ```

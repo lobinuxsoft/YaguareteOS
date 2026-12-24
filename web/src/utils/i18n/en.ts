@@ -71,7 +71,7 @@ const en: Translations = {
           },
           {
             name: 'kitty and zsh',
-            detail: 'with FiraCode; one command applies the style',
+            detail: 'terminal, with the FiraCode font',
           },
           {
             name: 'Spaces',
@@ -116,10 +116,8 @@ const en: Translations = {
       {
         title: 'One command away',
         svg: 'arrowRight',
-        note: 'Installed with ujust, for example: ujust install-decky.',
+        note: 'Set up with ujust, for example: ujust yaguarete-setup-shell.',
         items: [
-          { name: 'Decky Loader', detail: 'plugins for Steam' },
-          { name: 'EmuDeck and Eden', detail: 'emulation' },
           {
             name: 'Local AI',
             detail: 'a model on your own machine, for VS Code',

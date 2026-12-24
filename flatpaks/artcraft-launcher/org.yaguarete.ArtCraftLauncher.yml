@@ -1,0 +1,71 @@
+# ArtCraft Launcher (storytold/craft-launcher, MIT OR Apache-2.0) as a flatpak
+# that updates with `flatpak update`. It installs, updates and starts the
+# Craft apps (PhotoCraft, PdfCraft, ...) itself, each as a per-user flatpak on
+# the host through `flatpak-spawn --host`.
+#
+# Repackages the release's own Linux tarball, like upstream's
+# packaging/linux/flatpak/ai.storyteller.artcraft-launcher.bundle.yml, so the
+# binaries are byte-for-byte the ones in the AppImage/deb/rpm. url/sha256 are
+# rewritten to the newest release by bump_release.sh.
+#
+# Own app id on purpose: the launcher only updates itself when it runs as
+# ai.storyteller.artcraft-launcher installed from a .flatpak bundle, so under
+# this id updates come only from our remote and it never drops a second copy
+# beside it.
+#
+# AI agents reach the Craft apps through the host, not through this sandbox:
+# see cards/base/artcraft-agents (yaguarete-artcraft-agents) and
+# docs/artcraft.md.
+app-id: org.yaguarete.ArtCraftLauncher
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+command: artcraft-launcher
+rename-desktop-file: ai.storyteller.artcraft-launcher.desktop
+rename-icon: ai.storyteller.artcraft-launcher
+rename-appdata-file: ai.storyteller.artcraft-launcher.metainfo.xml
+# Nothing is compiled; skip the empty .Debug ref in the public repo.
+build-options:
+  no-debuginfo: true
+finish-args:
+  # Upstream's set first (keep in step with their bundle manifest).
+  - --filesystem=xdg-data/craft-fonts:create
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --socket=pulseaudio
+  - --share=network
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.freedesktop.Notifications
+  # flatpak-spawn --host: installs, updates and starts the Craft apps on the host.
+  - --talk-name=org.freedesktop.Flatpak
+  - --filesystem=xdg-config/autostart:create
+  - --filesystem=xdg-data/ArtCraft/versions:create
+  # YaguareteOS: no limits. The whole filesystem instead of just home, and
+  # every device instead of just the GPU (cameras, tablets, MIDI, ...).
+  - --filesystem=host
+  - --device=all
+modules:
+  - name: artcraft-launcher
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 bin/artcraft-launcher /app/bin/artcraft-launcher
+      # The MCP gateway. Agents start it on the host (yaguarete-artcraft-mcp),
+      # straight from this flatpak's files, so it updates with the launcher.
+      - install -Dm755 bin/craft-ai-mcp /app/bin/craft-ai-mcp
+      - install -Dm644 share/applications/ai.storyteller.artcraft-launcher.desktop
+          /app/share/applications/ai.storyteller.artcraft-launcher.desktop
+      # rename-icon renames the files and the .desktop entry but not the
+      # metainfo's stock icon, which appstreamcli compose then can't find.
+      - sed 's|<icon type="stock">ai.storyteller.artcraft-launcher</icon>|<icon type="stock">org.yaguarete.ArtCraftLauncher</icon>|'
+          share/metainfo/ai.storyteller.artcraft-launcher.metainfo.xml
+          | install -Dm644 /dev/stdin /app/share/metainfo/ai.storyteller.artcraft-launcher.metainfo.xml
+      - grep -qF '<icon type="stock">org.yaguarete.ArtCraftLauncher</icon>'
+          /app/share/metainfo/ai.storyteller.artcraft-launcher.metainfo.xml
+      - mkdir -p /app/share/icons /app/share/doc
+      - cp -R share/icons/hicolor /app/share/icons/
+      - cp -R share/doc/artcraft-launcher /app/share/doc/
+    sources:
+      - type: archive
+        url: https://github.com/storytold/craft-launcher/releases/download/v0.21.1/artcraft-launcher-0.21.1-linux-x86_64.tar.gz
+        sha256: a813c5a6c52d633e453827fe396e78d1185bc70613450de47761988cc836b527

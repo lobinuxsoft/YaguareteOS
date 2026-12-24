@@ -17,6 +17,7 @@ on:
       - 'COPYRIGHT'
       - '.gitignore'
       - 'scripts/**'
+      - 'web/**'
 
 permissions:
   contents: read
@@ -78,8 +79,34 @@ jobs:
           podman tag ghcr.io/anatase-org/kernel:f45-x86_64 localhost/kernel:f45-x86_64
           podman tag ghcr.io/anatase-org/sb-efi:f45-x86_64 localhost/sb-efi:f45-x86_64
 
+      # The card signs the kernel and boot loaders with this key. It is only
+      # bind-mounted during the build, so it never lands in an image layer.
+      - name: Unlock the Secure Boot key
+        env:
+          MOK_PRIVATE_KEY: ${{ secrets.MOK_PRIVATE_KEY }}
+          MOK_PASSWORD: ${{ secrets.MOK_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MOK_PRIVATE_KEY}" ]; then
+            echo "::error::the MOK_PRIVATE_KEY secret is missing" >&2
+            exit 1
+          fi
+          keys=cards/base/atomic/keys
+          chmod 0600 "${keys}/secure-boot.key"
+          printf '%s\n' "${MOK_PRIVATE_KEY}" |
+            openssl pkey -passin env:MOK_PASSWORD > "${keys}/secure-boot.key"
+          # Fail now, not an hour later, if it isn't the certificate's key.
+          cmp <(openssl pkey -in "${keys}/secure-boot.key" -pubout) \
+            <(openssl x509 -in "${keys}/yaguarete-mok-ca.crt" -noout -pubkey)
+
       - name: Build bootc image
         run: venv/bin/ludos bootc create --force --version "$(date -u +%Y%m%d)" YaguareteOS.yml
+
+      - name: Remove the Secure Boot key
+        if: always()
+        run: |
+          rm -f cards/base/atomic/keys/secure-boot.key
+          find cache -name secure-boot.key -delete 2>/dev/null || true
 
       # Push the freshly built local image to our own GHCR so it can be
       # pulled/bootc-switched from real hardware for testing, signed with our

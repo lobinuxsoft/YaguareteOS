@@ -2,6 +2,6 @@
 # one per line: apps YaguareteOS stopped shipping as flatpaks without a
 # flatpak replacement (unlike flatpaks-superseded.list).
 #
-# org.yaguarete.ClaudeDesktop: now on the host (cards/base/claude-desktop),
-# since Claude Code inside it needs the real host, not a sandbox.
+# org.yaguarete.ClaudeDesktop: replaced by org.yaguarete.Claude (flatpaks/claude),
+# which runs Claude Code on the host instead of inside the sandbox.
 org.yaguarete.ClaudeDesktop

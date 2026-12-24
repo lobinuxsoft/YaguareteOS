@@ -1,0 +1,73 @@
+# Claude Desktop as a flatpak that updates with `flatpak update`, no OS release.
+# Anthropic's .deb is extra-data: each machine downloads it from Anthropic's
+# APT repo at install/update time (SHA256-checked), so the public remote never
+# carries the proprietary binary. Claude Code runs on the host (see
+# claude-host-disclaimer), which is why org.yaguarete.ClaudeDesktop was retired.
+# url/sha256/size are rewritten to the newest APT release by bump_deb.sh.
+app-id: org.yaguarete.Claude
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: '25.08'
+command: yaguarete-claude
+separate-locales: false
+rename-desktop-file: com.anthropic.Claude.desktop
+rename-icon: claude-desktop
+# Nothing is compiled; skip the empty .Debug ref in the public repo.
+build-options:
+  no-debuginfo: true
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  # dri plus /dev/kvm for Cowork's VM.
+  - --device=all
+  - --filesystem=host
+  # Desktop hands Claude Code files under its tmpdir; Claude Code runs on the host.
+  - --filesystem=/tmp
+  - --filesystem=xdg-run/pipewire-0:ro
+  # flatpak-spawn --host
+  - --talk-name=org.freedesktop.Flatpak
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.kwalletd6
+  - --talk-name=org.kde.kwalletd5
+  - --talk-name=org.kde.StatusNotifierWatcher
+  - --system-talk-name=org.freedesktop.UPower
+modules:
+  - name: claude
+    buildsystem: simple
+    build-commands:
+      - install -Dm0755 yaguarete-claude /app/bin/yaguarete-claude
+      - install -Dm0755 apply_extra /app/bin/apply_extra
+      - install -Dm0755 claude-host-disclaimer /app/libexec/claude-host-disclaimer
+      # Only icons, the .desktop entry and MIME types ship in the flatpak;
+      # extra-data is not available at build time.
+      - mkdir deb && bsdtar -Oxf claude-build.deb data.tar.xz | bsdtar -xf - -C deb
+          ./usr/share/icons ./usr/share/applications
+          ./usr/lib/claude-desktop/resources/linux-mime
+      - cp -a deb/usr/share/icons /app/share/
+      - sed -e 's|^Exec=claude-desktop|Exec=yaguarete-claude|' -e 's|^TryExec=.*||'
+          deb/usr/share/applications/com.anthropic.Claude.desktop
+          | install -Dm0644 /dev/stdin /app/share/applications/com.anthropic.Claude.desktop
+      - install -Dm0644 deb/usr/lib/claude-desktop/resources/linux-mime/com.anthropic.Claude.xml
+          /app/share/mime/packages/org.yaguarete.Claude.xml
+    sources:
+      - type: extra-data
+        filename: claude.deb
+        url: https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.56994.1_amd64.deb
+        sha256: 6e21df9869669ed53585bf2c6d16e8b8d8f07a5eb26d259f2bd3b2490fe887b0
+        size: 186892376
+      - type: file
+        dest-filename: claude-build.deb
+        url: https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_19.56994.1_amd64.deb
+        sha256: 6e21df9869669ed53585bf2c6d16e8b8d8f07a5eb26d259f2bd3b2490fe887b0
+      - type: file
+        path: yaguarete-claude
+      - type: file
+        path: apply_extra
+      - type: file
+        path: claude-host-disclaimer

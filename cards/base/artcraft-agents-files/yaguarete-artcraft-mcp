@@ -1,0 +1,30 @@
+#!/usr/bin/bash
+# YaguareteOS: the ArtCraft MCP gateway (craft-ai-mcp, storytold, MIT OR
+# Apache-2.0) run on the host, straight from the ArtCraft Launcher flatpak's
+# files so it updates with the launcher. One MCP server for every Craft app:
+# craft_list_apps, craft_find_tools, craft_describe_tool, craft_call_tool.
+#
+# MCP over stdio: nothing but the gateway may write to stdout.
+set -euo pipefail
+
+readonly launcher_id=org.yaguarete.ArtCraftLauncher
+
+# Pick up apps installed since the last sync (and keep the list in step with
+# what is really installed) before the gateway reads it.
+/usr/bin/yaguarete-artcraft-agents sync --quiet >&2 || true
+
+loc=$(/usr/bin/flatpak info --show-location "$launcher_id" 2>/dev/null) || {
+    echo "yaguarete-artcraft-mcp: ${launcher_id} is not installed (flatpak install yaguarete ${launcher_id})" >&2
+    exit 1
+}
+gateway="${loc}/files/bin/craft-ai-mcp"
+[ -x "$gateway" ] || {
+    echo "yaguarete-artcraft-mcp: ${gateway} is missing" >&2
+    exit 1
+}
+
+export CRAFT_MCP_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ArtCraft/mcp"
+if [ "$#" -eq 0 ]; then
+    set -- --stdio
+fi
+exec "$gateway" "$@"

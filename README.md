@@ -9,29 +9,69 @@ YaguareteOS is an immutable, bootc-based image for handhelds, desktops, laptops,
 - **Handheld-first**: HHD (Handheld Daemon) ships natively — controller, TDP, and RGB support out of the box, unlike Bazzite 44+ which dropped it for InputPlumber/OpenGamepadUI.
 - **Argentine cultural identity** — Guaraní naming (Yaguareté), Spanish-first defaults, `es-AR` locale, native wallpapers. *Cultural*, not governmental.
 
-> **Estado (2026-09-08):** branding cosmético (logos, wallpapers, os-release,
-> KDE, Gamemode, zsh) ya rebrandeado — ver commit `d906fd6`. Sin build-test
-> todavía (`ludos build YaguareteOS.yml` nunca corrió sobre esto). Llaves de
-> firma propias (cosign, GPG, MOK) generadas pero no conectadas a
-> `ludos.yml`/`cards/base/atomic/card.yml` todavía. Publicación: build vía
-> `ludos` local, push/firma vía herramientas estándar (skopeo + `cosign sign
-> --key`) a un paquete GHCR propio, no el pipeline S3 propio de Anatase — ver
-> `cards/base/atomic/` para lo que sigue sin tocar (llaves, Flatpak runtime).
+**Website:** <https://lobinuxsoft.github.io/YaguareteOS/> · **Releases:** <https://github.com/lobinuxsoft/YaguareteOS/releases>
 
 ## Installation
 
-*Pendiente: todavía no publicamos un ISO propio. Por ahora, para reproducir localmente:*
+### From the ISO
+
+1. Download the latest ISO from the [website](https://lobinuxsoft.github.io/YaguareteOS/#variants), which also shows its SHA-256.
+2. Check it with `sha256sum yaguareteos-*.iso`.
+3. Write it to a USB drive with Fedora Media Writer or balenaEtcher. This erases the drive.
+4. Boot from it on a UEFI x86_64 machine, with Secure Boot turned off (see [Secure Boot](#secure-boot)).
+
+The ISO is not rebuilt for every release. After installing, open **Update System** to get the latest image.
+
+### From another bootc system
 
 ```bash
-ludos build YaguareteOS.yml
+sudo bootc switch ghcr.io/lobinuxsoft/yaguareteos:stable
 ```
 
-### Secure boot
+Then reboot. The previous deployment stays on disk as a rollback target.
 
-MOK CA propia generada (2026-09-08, cosign/GPG/MOK), todavía sin conectar al
-build. Hasta que eso esté armado, el procedimiento de enrolado sigue siendo
-el que documentaba Anatase (MOK Management al primer arranque), pero con
-llaves que van a cambiar antes de esto ser instalable de verdad.
+### Channels
+
+| Tag | What it is |
+|---|---|
+| `:stable` | What installed systems follow. Each promotion gets a GitHub Release and a `:stable-<version>` tag |
+| `:test` | Every image change merged to `master`, before it is promoted |
+
+Images are signed with [our cosign key](cards/base/atomic/keys/yaguarete-cosign.pub), and installed systems reject updates that don't carry that signature. [docs/release-isos.md](docs/release-isos.md) covers how releases are made.
+
+### Updating and rolling back
+
+- **Update System** updates the image and the Flatpak apps, then asks before rebooting. In a terminal: `yaguarete-update`.
+- **Roll Back System** returns to the previous image. In a terminal: `yaguarete-rollback`.
+
+### Secure Boot
+
+Keep it turned off unless you want to help test it: enrollment hasn't been confirmed on hardware yet ([#126](https://github.com/lobinuxsoft/YaguareteOS/issues/126)).
+
+The kernel and GRUB are signed with YaguareteOS's own key, and that is the certificate to enroll. This needs an image newer than `stable-20261223-2`: older ones carry Anatase's signatures, so with Secure Boot on they won't boot, not even as a rollback.
+
+```bash
+sudo mokutil --import /usr/lib/ludos/efi/YAGUARETE-KEY-ENROLLME.der
+```
+
+It asks for a one-time password. Reboot, choose **Enroll MOK** in the blue screen, type that password, and only then turn Secure Boot on in the BIOS.
+
+## What's included
+
+| Area | Included |
+|---|---|
+| Games | Gamemode (gamescope + Steam), HHD, MangoHud. Steam is a Flatpak offered by the first-boot assistant |
+| Desktop | KDE Plasma, Firefox, Dolphin, Discover with Flathub, KDE Connect, Ark, Filelight, Gwenview, KCalc, Kate, Okular |
+| Development | VS Code, GCC, Python, Node.js, .NET 10 SDK, Git and Git LFS, Podman, kitty, zsh, fish, FiraCode Nerd Font |
+| AI assistants | Claude (desktop app and Claude Code), Qwen Code (app and CLI), Antigravity (IDE and CLI), ArtCraft Launcher |
+| Our own | [Yryvu](https://github.com/lobinuxsoft/yryvu) (Git client), [Tatu](https://github.com/lobinuxsoft/tatu) (Steam backlog), and the HHD plugins for video memory, Gamemode display and SSH |
+
+The Flatpak apps are downloaded on the first boots with a network connection. More tools are one `ujust` recipe away; run `ujust --list` to see them all:
+
+```bash
+ujust yaguarete-setup-shell     # zsh + Powerlevel10k + kitty
+ujust yaguarete-setup-local-ai  # llama.cpp server and a model, for VS Code
+```
 
 ## Overview
 > [!TIP]
@@ -42,10 +82,10 @@ llaves que van a cambiar antes de esto ser instalable de verdad.
 > **Do not tick "Login again immediately after logging off" or you will get stuck in Gamemode**
 
 ### Plasma Desktop
-YaguareteOS uses KDE Plasma as its desktop. Preinstalls Ark (Archive Manager), Filelight (Disk Usage Analyzer), Kate (Text Editor), and Okular (Document Viewer).
+YaguareteOS uses KDE Plasma as its desktop. Its apps come preinstalled as Flatpaks, so they update apart from the system.
 
 ### Plasma Mobile
-YaguareteOS also offers Plasma Mobile for tablet-like devices, such as handhelds and two-in-ones. Includes a Chromium based browser with working GPU acceleration, Spotify & 720p Netflix support, and a built-in adblocker.
+YaguareteOS also offers Plasma Mobile for tablet-like devices, such as handhelds and two-in-ones.
 
 ### Gamemode
 A SteamOS-style gaming session, gamescope + Steam (Flatpak) direct, with HHD for controller/TDP/RGB and a patched `steamos-manager` (Valve's own) as backend. Intuitive to touch, lighter than a full desktop session, with proper lock/login screens.
@@ -57,13 +97,24 @@ Typing `arch`, `fedora`, `ubuntu`, or `kali` in a terminal switches to that dist
 
 Inherited from Anatase's own mechanism, evaluated selectively for YaguareteOS's own needs (see project notes, not tracked here yet):
  * Rebrand cards (identity, KDE theme, wallpapers, Plymouth) — **done**
- * Revive `hhd-vram` (GTT control) as a native HHD plugin — **done**, YaguareteOS already had this working before Bazzite dropped HHD
+ * Revive `hhd-vram` (the firmware's video memory setting) as a native HHD plugin — **done**, YaguareteOS already had this working before Bazzite dropped HHD
  * Ship a full C toolchain and the .NET SDK, for building games and GDExtensions on the system itself — **done** (`cards/base/devel`, `cards/base/dotnet`)
  * Pick which connected monitor Gamemode uses, from HHD's own UI — **done** (`hhd-output-select`), since neither Gamescope nor Steam's Big Picture expose that choice natively
- * Ship official Claude Desktop on the host, not as a flatpak, so Claude Code sees the real shell, toolchains and keyring — **done** (`cards/base/claude-desktop`)
+ * Claude Desktop as an extra-data flatpak (`org.yaguarete.Claude`) that follows Anthropic's releases through `flatpak update`, with Claude Code running on the host so it sees the real shell, toolchains and keyring — **done** (`flatpaks/claude`)
+ * ArtCraft Launcher as a flatpak (`org.yaguarete.ArtCraftLauncher`) that installs and updates the Craft apps, with every one of them reachable by AI agents (Claude Code, Claude Desktop) through one MCP server on the host — **done** (`flatpaks/artcraft-launcher`, `cards/base/artcraft-agents`, [docs](docs/artcraft.md))
  * Evaluate TDP write correctness on Strix Point APUs vs. our own validated clamping logic
  * ARM/aarch64 image — Anatase already has the base pieces (cross-compile, boot chain, Steam ARM bootstrap); adoption gated on having ARM hardware to validate boot
  * Everything else Anatase tracks upstream (SLSA3, TPM attestation) — adopt as it lands, no divergence unless needed
+
+## Building
+
+The image is built with `ludos`, vendored as a submodule:
+
+```bash
+ludos build YaguareteOS.yml
+```
+
+`build.yml` does the same in CI, signs the result and publishes it as `:test`. The website lives in [`web/`](web/README.md).
 
 ## Contributing
 

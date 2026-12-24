@@ -2,10 +2,8 @@ version: 1
 
 # Per-user app installers ported from yaguarete_os's yafti wizard (Bazzite).
 # Anatase has no `ujust`/rpm-ostree/yafti equivalent, so this card vendors
-# the portable subset directly: our own tools' AppImage/curl installers,
-# plus EmuDeck and Decky Loader's own official installers (not Bazzite's
-# wrapper around them, which we don't have the source for). Everything
-# here writes to $HOME at runtime -- nothing here needs a reboot.
+# the portable subset directly: our own tools' AppImage/curl installers.
+# Everything here writes to $HOME at runtime -- nothing here needs a reboot.
 
 packages:
   - just
@@ -18,20 +16,17 @@ packages:
   - git
 
 files:
-  - yaguarete-apps-files/emu-helpers.sh
+  - yaguarete-apps-files/app-helpers.sh
   - yaguarete-apps-files/Justfile
   - yaguarete-apps-files/ujust
   - yaguarete-apps-files/09-yaguarete-firacode-dir.conf
   - yaguarete-apps-files/just/yryvu.just
   - yaguarete-apps-files/just/tatu.just
-  - yaguarete-apps-files/just/eden.just
   - yaguarete-apps-files/just/claude-code.just
   - yaguarete-apps-files/just/antigravity-ide.just
   - yaguarete-apps-files/just/antigravity-cli.just
   - yaguarete-apps-files/just/local-ai.just
   - yaguarete-apps-files/just/shell.just
-  - yaguarete-apps-files/just/emudeck.just
-  - yaguarete-apps-files/just/decky.just
   - yaguarete-apps-files/shell/kitty.conf
   - yaguarete-apps-files/shell/p10k.zsh
   - yaguarete-apps-files/shell/zshrc
@@ -39,7 +34,7 @@ files:
 postprocess: |
   set -eux
 
-  install -Dm0755 /files/yaguarete-apps-files/emu-helpers.sh /usr/libexec/yaguarete/emu-helpers.sh
+  install -Dm0755 /files/yaguarete-apps-files/app-helpers.sh /usr/libexec/yaguarete/app-helpers.sh
   install -Dm0644 /files/yaguarete-apps-files/Justfile /usr/share/yaguarete/Justfile
   install -Dm0755 /files/yaguarete-apps-files/ujust /usr/bin/ujust
 
@@ -83,8 +78,7 @@ postprocess: |
   # build time), so both are redirected here instead of their runtime
   # defaults. `yes |` answers each recipe's inspect-then-run confirm
   # prompt; `|| true` keeps one flaky upstream endpoint from failing the
-  # whole image. EmuDeck/Decky need a real display session for their own
-  # GUI installers and can't run headless -- ujust-only. local-ai pulls a
+  # whole image. local-ai pulls a
   # multi-GB model that does not belong in the base image -- ujust-only.
   # yaguarete-setup-shell changes the login shell of "the current user",
   # which does not exist yet at build time -- ujust-only for that reason
@@ -128,7 +122,7 @@ postprocess: |
   chown -R yaguarete-skel-build:yaguarete-skel-build /etc/skel
   setpriv --reuid=yaguarete-skel-build --regid=yaguarete-skel-build --init-groups -- \
       "${yg_skel_env[@]}" PATH=/usr/bin:/usr/sbin bash -c '
-          for r in install-yryvu install-tatu install-eden install-claude-code install-antigravity-cli; do
+          for r in install-yryvu install-tatu install-claude-code install-antigravity-cli; do
               yes | just --justfile /usr/share/yaguarete/Justfile "$r" || true
           done
       '

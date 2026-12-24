@@ -1,0 +1,317 @@
+#!/usr/bin/bash
+# YaguareteOS: lets AI agents (Claude Code, Claude Desktop) use every Craft app
+# the ArtCraft Launcher installed, with no limits.
+#
+# The launcher (org.yaguarete.ArtCraftLauncher) installs each Craft app as a
+# flatpak on the host, but from inside its own sandbox it leaves Flatpak apps
+# out of the AI agents list: the MCP gateway runs on the host and needs host
+# commands. This does on the host what the launcher does when it runs there:
+#
+#   1. Writes ~/.config/ArtCraft/mcp/apps.json, the list the craft-ai-mcp
+#      gateway reads and each app checks before it takes an agent (that file
+#      is the consent: without it agents are off). Every installed app goes
+#      in, each started as `flatpak run --command=<app>-cli <id> mcp` plus the
+#      options its version needs to answer with its window closed.
+#   2. Gives every Craft app a per-user override with the whole filesystem,
+#      every device and the network, plus the list (read-only) and the
+#      AI-MCP flag, so its open window takes agents too, however it starts.
+#   3. Registers one MCP server, "ArtCraft" -> yaguarete-artcraft-mcp, in
+#      Claude Code (~/.claude.json, user scope) and in Claude Desktop
+#      (org.yaguarete.Claude) when they are there.
+#
+# Usage: yaguarete-artcraft-agents [sync|on|off|status] [--quiet]
+#   sync    (default) refresh all of the above; does nothing while off
+#   on      undo `off` and sync
+#   off     agents off: removes apps.json and the two client entries
+#           (the app overrides stay; `flatpak override --user --reset <id>`)
+#   status  print the app list and where the server is registered
+set -euo pipefail
+# jq filters and their $variables are single-quoted on purpose.
+# shellcheck disable=SC2016
+
+readonly launcher_id=org.yaguarete.ArtCraftLauncher
+readonly server_key=ArtCraft
+readonly gateway=/usr/bin/yaguarete-artcraft-mcp
+readonly flatpak=/usr/bin/flatpak
+readonly desktop_id=org.yaguarete.Claude
+
+: "${HOME:?HOME is not set}"
+config_home=${XDG_CONFIG_HOME:-$HOME/.config}
+# Where the gateway and the apps look by default (dirs::config_local_dir on
+# Linux), and the only folder the launcher itself shares with Flatpak apps.
+mcp_dir="${config_home}/ArtCraft/mcp"
+off_marker="${config_home}/yaguarete/artcraft-agents.off"
+claude_code_config="${HOME}/.claude.json"
+# Where every Craft app keeps its agents' files, one folder per app.
+agents_dir="$(xdg-user-dir DOCUMENTS 2>/dev/null || echo "${HOME}/Documents")/ArtCraft/Agents"
+desktop_config="${HOME}/.var/app/${desktop_id}/config/Claude/claude_desktop_config.json"
+
+quiet=0
+cmd=sync
+for arg in "$@"; do
+    case "$arg" in
+        --quiet) quiet=1 ;;
+        sync | on | off | status) cmd=$arg ;;
+        -h | --help) sed -n '2,25p' "$0"; exit 0 ;;
+        *) echo "yaguarete-artcraft-agents: unknown argument '${arg}'" >&2; exit 2 ;;
+    esac
+done
+
+# stdout may be an MCP client's pipe (yaguarete-artcraft-mcp runs sync first):
+# everything goes to stderr.
+log() {
+    [ "$quiet" -eq 1 ] || printf 'yaguarete-artcraft-agents: %s\n' "$*" >&2
+}
+warn() {
+    printf 'yaguarete-artcraft-agents: %s\n' "$*" >&2
+}
+
+scope_flag() {
+    case "$1" in
+        user) echo --user ;;
+        system) echo --system ;;
+        *) echo "--installation=$1" ;;
+    esac
+}
+
+# The client entry this script owns, for each client.
+code_entry() {
+    jq -cn --arg cmd "$gateway" '{type: "stdio", command: $cmd, args: ["--stdio"], env: {}}'
+}
+desktop_entry() {
+    # Desktop runs MCP servers inside its sandbox; the gateway and the apps
+    # have to run on the host. It starts them with a bare environment, and
+    # flatpak-spawn needs the session bus, always here inside a flatpak.
+    jq -cn --arg cmd "$gateway" '{command: "/usr/bin/flatpak-spawn", args: ["--host", $cmd, "--stdio"],
+        env: {DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/flatpak/bus"}}'
+}
+
+# Whether an entry is ours: it starts our gateway, directly or through
+# flatpak-spawn. Anything else under the same name is the person's and stays.
+readonly ours_filter='(.command == $cmd) or ((.command == "flatpak-spawn" or .command == "/usr/bin/flatpak-spawn") and ((.args // []) | index($cmd)) != null)'
+
+# Rewrites the JSON file $1 with jq filter $2 (extra jq args after it), in one
+# step. A file that doesn't parse is never touched.
+json_edit() {
+    local file=$1 filter=$2 tmp
+    shift 2
+    if [ -e "$file" ] && ! jq -e 'type == "object"' "$file" >/dev/null 2>&1; then
+        warn "${file} is not a JSON object; leaving it unchanged"
+        return 1
+    fi
+    mkdir -p "$(dirname "$file")"
+    tmp=$(mktemp "${file}.yaguarete.XXXXXX")
+    if ! { if [ -s "$file" ]; then cat "$file"; else echo '{}'; fi; } \
+        | jq "$@" "$filter" > "$tmp"; then
+        rm -f "$tmp"
+        return 1
+    fi
+    if [ -e "$file" ]; then
+        chmod --reference="$file" "$tmp"
+    else
+        chmod 0600 "$tmp"
+    fi
+    mv -f "$tmp" "$file"
+}
+
+# Puts entry $3 under mcpServers.ArtCraft in $1 (client name $2) unless the
+# person has their own entry there.
+register() {
+    local file=$1 client=$2 entry=$3 current
+    current=$(jq -c --arg k "$server_key" '.mcpServers[$k] // empty' "$file" 2>/dev/null || true)
+    if [ "$current" = "$(jq -c . <<< "$entry")" ]; then
+        return 0
+    fi
+    if [ -n "$current" ] && ! jq -e --arg cmd "$gateway" "$ours_filter" <<< "$current" >/dev/null; then
+        warn "${client} already has its own '${server_key}' MCP server; leaving it unchanged"
+        return 0
+    fi
+    if json_edit "$file" '.mcpServers = ((.mcpServers // {}) + {($k): $e})' \
+        --arg k "$server_key" --argjson e "$entry"; then
+        log "registered '${server_key}' in ${client}"
+    fi
+}
+
+unregister() {
+    local file=$1 client=$2
+    [ -e "$file" ] || return 0
+    jq -e --arg k "$server_key" --arg cmd "$gateway" \
+        ".mcpServers[\$k] // empty | ${ours_filter}" "$file" >/dev/null 2>&1 || return 0
+    if json_edit "$file" 'del(.mcpServers[$k])' --arg k "$server_key"; then
+        log "removed '${server_key}' from ${client}"
+    fi
+}
+
+# "photocraft" -> "PhotoCraft", the spelling the apps use for their agent folder.
+display_name() {
+    local id=$1 stem
+    case "$id" in
+        *?craft)
+            stem=${id%craft}
+            echo "${stem^}Craft"
+            ;;
+        *) echo "${id^}" ;;
+    esac
+}
+
+# The options after `mcp` for app $1, whose CLI is the file $2, one per line.
+# Read from the CLI itself: an app gains the suite's options with an update.
+mcp_options() {
+    local id=$1 cli_file=$2 folder
+    folder="${agents_dir}/$(display_name "$id")"
+    if [ "$id" = solidcraft ]; then
+        printf '%s\n' --allow-path "$folder"
+    elif [[ $id != designcraft && $id != figcraft ]] && grep -aqF when-closed "$cli_file"; then
+        # Those two have the option too, but don't start without roots.
+        # The open window if there is one. A flatpak can't start its app from
+        # here, so without a window it works headless in its agent folder.
+        # No roots: they would make some apps ignore the open window.
+        printf '%s\n' --when-closed headless
+    elif grep -aqF automation-read-root "$cli_file"; then
+        # AniCraft doesn't start without roots; SoundCraft reaches no file.
+        printf '%s\n' --automation-read-root "$folder" --automation-write-root "$folder"
+    fi
+}
+
+# Installed Craft apps, one "<flatpak id>\t<installation>\t<app id>\t<cli>\t<cli file>" per line.
+craft_apps() {
+    local app inst id loc cli seen=" "
+    [ -x "$flatpak" ] || return 0
+    while IFS=$'\t' read -r app inst; do
+        case "$app" in
+            ai.storyteller.*) id=${app#ai.storyteller.} ;;
+            io.tangencylabs.solidcraft) id=solidcraft ;;
+            *) continue ;;
+        esac
+        # Ids agents can type (craft_ai_agents::valid_id); the launcher's own
+        # copies and nightly builds are not apps.
+        [[ $id =~ ^[a-z0-9-]{1,40}$ ]] || continue
+        [ "$id" != artcraft-launcher ] || continue
+        [[ $seen == *" ${id} "* ]] && continue
+        loc=$("$flatpak" info "$(scope_flag "$inst")" --show-location "$app" 2>/dev/null) || continue
+        cli=
+        if [ -x "${loc}/files/bin/${id}-cli" ]; then
+            cli="${id}-cli"
+        else
+            for candidate in "${loc}"/files/bin/*-cli; do
+                [ -x "$candidate" ] || continue
+                cli=$(basename "$candidate")
+                break
+            done
+        fi
+        [ -n "$cli" ] || continue
+        seen+="${id} "
+        printf '%s\t%s\t%s\t%s\t%s\n' "$app" "$inst" "$id" "$cli" "${loc}/files/bin/${cli}"
+    done < <("$flatpak" list --app --columns=application,installation 2>/dev/null)
+}
+
+# The registry the apps see: read-only, so no app can rewrite who is allowed.
+agent_args() {
+    printf '%s\n' "--filesystem=${mcp_dir}:ro" "--env=CRAFT_MCP_DIR=${mcp_dir}" "--env=CRAFT_FLAGS=AI-MCP"
+}
+
+write_apps() {
+    local apps=$1 entries='[]' app inst id cli cli_file tmp
+    while IFS=$'\t' read -r app inst id cli cli_file; do
+        [ -n "$app" ] || continue
+        local -a args=(run "$(scope_flag "$inst")" "--command=${cli}")
+        mapfile -t -O "${#args[@]}" args < <(agent_args)
+        args+=("$app" mcp)
+        mapfile -t -O "${#args[@]}" args < <(mcp_options "$id" "$cli_file")
+        # An app refuses, or ignores, a folder that doesn't exist.
+        mkdir -p "${agents_dir}/$(display_name "$id")" || warn "couldn't create the agent folder of ${id}"
+        # Arguments through stdin: jq would take a leading -- as its own option.
+        entries=$(printf '%s\0' "${args[@]}" | jq -cRs --arg id "$id" --arg name "$(display_name "$id")" --arg cmd "$flatpak" --argjson e "$entries" \
+            '$e + [{id: $id, name: $name, command: $cmd, args: (split("\u0000") | .[:-1])}]')
+    done <<< "$apps"
+    mkdir -p "$mcp_dir"
+    tmp=$(mktemp "${mcp_dir}/apps.json.XXXXXX")
+    jq -n --argjson apps "$entries" '{version: 1, apps: $apps}' > "$tmp"
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "${mcp_dir}/apps.json"
+}
+
+override_apps() {
+    local apps=$1 app
+    while IFS=$'\t' read -r app _; do
+        [ -n "$app" ] || continue
+        # Per-user overrides apply to system-wide installs too, without root.
+        mapfile -t extra < <(agent_args)
+        if ! "$flatpak" override --user --filesystem=host --device=all --share=network \
+            "${extra[@]}" "$app"; then
+            warn "couldn't widen the permissions of ${app}"
+        fi
+    done <<< "$apps"
+}
+
+clients_on() {
+    local code
+    code=$(code_entry)
+    # Claude Code is installed per user; register even before its first run so
+    # the server is there when it starts.
+    if [ -d "${HOME}/.claude" ] || [ -e "$claude_code_config" ] || [ -x "${HOME}/.local/bin/claude" ]; then
+        register "$claude_code_config" "Claude Code" "$code"
+    fi
+    if [ -d "${HOME}/.var/app/${desktop_id}" ]; then
+        register "$desktop_config" "Claude Desktop" "$(desktop_entry)"
+    fi
+}
+
+clients_off() {
+    unregister "$claude_code_config" "Claude Code"
+    unregister "$desktop_config" "Claude Desktop"
+}
+
+do_sync() {
+    if [ -e "$off_marker" ]; then
+        log "agents are off (${off_marker}); run 'yaguarete-artcraft-agents on' to turn them on"
+        return 0
+    fi
+    local apps
+    apps=$(craft_apps)
+    write_apps "$apps"
+    override_apps "$apps"
+    clients_on
+    if [ -n "$apps" ]; then
+        log "agents can use: $(cut -f3 <<< "$apps" | paste -sd ' ')"
+    else
+        log "no Craft app installed yet; install them from the ArtCraft Launcher"
+    fi
+}
+
+case "$cmd" in
+    sync) do_sync ;;
+    on)
+        rm -f "$off_marker"
+        do_sync
+        ;;
+    off)
+        mkdir -p "$(dirname "$off_marker")"
+        touch "$off_marker"
+        rm -f "${mcp_dir}/apps.json"
+        clients_off
+        log "agents are off"
+        ;;
+    status)
+        if [ -e "$off_marker" ]; then echo "agents: off"; else echo "agents: on"; fi
+        if [ -r "${mcp_dir}/apps.json" ]; then
+            echo "apps: $(jq -r '[.apps[].id] | join(" ")' "${mcp_dir}/apps.json")"
+        else
+            echo "apps: none (no ${mcp_dir}/apps.json)"
+        fi
+        for pair in "Claude Code:${claude_code_config}" "Claude Desktop:${desktop_config}"; do
+            name=${pair%%:*}
+            file=${pair#*:}
+            if jq -e --arg k "$server_key" '.mcpServers[$k]' "$file" >/dev/null 2>&1; then
+                echo "${name}: registered"
+            else
+                echo "${name}: not registered"
+            fi
+        done
+        if "$flatpak" info --show-location "$launcher_id" >/dev/null 2>&1; then
+            echo "launcher: installed"
+        else
+            echo "launcher: not installed (flatpak install yaguarete ${launcher_id})"
+        fi
+        ;;
+esac

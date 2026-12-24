@@ -21,14 +21,20 @@ set -euo pipefail
 # GIT_SSH_COMMAND / a loaded ssh-agent must already grant push access to that
 # repo (see .github/workflows/publish-flatpaks.yml for how CI sets this up).
 #
-# QWEN_DESKTOP_TAG, when set, is recorded as qwen-code-desktop.tag in the
-# repo so the scheduled run can tell whether a newer release exists.
+# qwen-code-desktop is bumped to QwenLM's newest desktop release and its tag
+# lands in qwen-code-desktop.tag, so the scheduled run can tell whether a newer
+# one exists. GH_TOKEN, when set, authenticates that lookup.
+# claude is a flatpak-builder manifest, not a ludos card: it is bumped to the
+# newest .deb in Anthropic's APT index and that version lands in claude.version.
+# artcraft-launcher is a flatpak-builder manifest too: it is bumped to the newest
+# storytold/craft-launcher release and that version lands in
+# artcraft-launcher.version.
 #
 # Usage: scripts/publish_flatpaks.sh [--no-push] [name...]   (default: all)
 
 cd "$(dirname "$0")/.."
 
-flatpak_names=(ark epic filelight gwenview kate kcalc okular qwen-code-desktop steam)
+flatpak_names=(ark artcraft-launcher claude epic filelight gwenview kate kcalc okular qwen-code-desktop steam)
 
 no_push=0
 selected=()
@@ -69,6 +75,14 @@ if [ -d "$clone_dir/objects" ]; then
     mkdir -p "$repo_dir"/refs/{heads,remotes,mirrors} "$repo_dir"/{tmp,state}
 fi
 
+# Retired apps leave the remote too; build-update-repo --prune drops their objects.
+while read -r app_id; do
+    if [ -d "${repo_dir}/refs/heads/app/${app_id}" ]; then
+        echo "Removing retired ${app_id} from the remote"
+        rm -r "${repo_dir}/refs/heads/app/${app_id:?}"
+    fi
+done < <(sed -E 's/#.*//; s/[[:space:]]+//g; /^$/d' cards/base/atomic/flatpak/yaguarete-flatpaks-retired.list)
+
 printf '%s' "${FLATPAK_GPG_PRIVATE_KEY}" | \
     gpg --batch --pinentry-mode loopback --passphrase "${FLATPAK_GPG_PASSWORD}" --import
 gpg_fingerprint=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
@@ -108,8 +122,44 @@ preset_passphrase() {
         done
 }
 
+# Extra-data app: the flatpak carries only a launcher and the .deb's URL and
+# SHA256, so the proprietary binary never lands in this public repo.
+build_claude() {
+    local version
+    version=$(flatpaks/claude/bump_deb.sh)
+    echo "=== Building flatpaks/claude (claude-desktop ${version}) ==="
+    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse --force-clean \
+        --default-branch=stable --repo="${repo_dir}" \
+        "$(mktemp -d)" flatpaks/claude/org.yaguarete.Claude.yml
+    printf '%s\n' "${version}" > "${repo_dir}/claude.version"
+}
+
+# Repackages the launcher's own release tarball (MIT OR Apache-2.0).
+build_artcraft_launcher() {
+    local version
+    version=$(flatpaks/artcraft-launcher/bump_release.sh)
+    echo "=== Building flatpaks/artcraft-launcher (ArtCraft Launcher ${version}) ==="
+    flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+    flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse --force-clean \
+        --default-branch=stable --repo="${repo_dir}" \
+        "$(mktemp -d)" flatpaks/artcraft-launcher/org.yaguarete.ArtCraftLauncher.yml
+    printf '%s\n' "${version}" > "${repo_dir}/artcraft-launcher.version"
+}
+
 for name in "${flatpak_names[@]}"; do
+    if [ "${name}" = claude ]; then
+        build_claude
+        continue
+    fi
+    if [ "${name}" = artcraft-launcher ]; then
+        build_artcraft_launcher
+        continue
+    fi
     card="flatpaks/${name}"
+    if [ "${name}" = qwen-code-desktop ]; then
+        qwen_tag=$("${card}/bump_deb.sh")
+    fi
     echo "=== Building ${card} ==="
     venv/bin/ludos build --force --flatpak "${card}" YaguareteOS.yml
     # Mount, export, and unmount must happen inside the SAME `buildah unshare`
@@ -148,8 +198,8 @@ while IFS=/ read -r app_id arch branch; do
         || { echo "failed to sign ${app_id}/${arch}/${branch}" >&2; exit 1; }
 done < <(find "${repo_dir}/refs/heads/app" -type f -printf '%P\n')
 
-if [ -n "${QWEN_DESKTOP_TAG:-}" ] && [[ " ${flatpak_names[*]} " == *" qwen-code-desktop "* ]]; then
-    printf '%s\n' "${QWEN_DESKTOP_TAG}" > "${repo_dir}/qwen-code-desktop.tag"
+if [ -n "${qwen_tag:-}" ]; then
+    printf '%s\n' "${qwen_tag}" > "${repo_dir}/qwen-code-desktop.tag"
 fi
 
 # Static deltas matter here: a classic ostree repo is fetched one HTTP request
@@ -161,6 +211,7 @@ echo "=== Signing and updating the repo summary ==="
 preset_passphrase
 flatpak build-update-repo \
     --generate-static-deltas \
+    --prune \
     --gpg-sign="${gpg_fingerprint}" \
     --gpg-homedir="${gnupg_home}" \
     "${repo_dir}"

@@ -1,12 +1,21 @@
-export interface VariantCard {
-  name: string;
-  tag: string;
-  description: string;
-  upstream: string;
-  // Direct .iso URL on archive.org. Absent on variants whose stable
-  // ISO is not yet published (e.g. deck blocked by #112) — the landing
-  // falls back to the disabled button + pendingNote.
-  downloadUrl?: string;
+export interface IncludesGroup {
+  title: string;
+  svg: string;
+  note?: string;
+  items: { name: string; detail: string }[];
+}
+
+export interface AudienceCard {
+  title: string;
+  intro: string;
+  points: string[];
+  note?: string;
+}
+
+export interface InstallStep {
+  title: string;
+  content: string;
+  code?: string;
 }
 
 export interface FeatureCard {
@@ -30,17 +39,34 @@ export interface Translations {
     titlePrefix: string;
     titleSuffix: string;
     subTitle: string;
+    badge: string;
     primaryBtn: string;
-    primaryBtnUrl: string;
+    secondaryBtn: string;
+    facts: { label: string; value: string }[];
   };
-  variants: {
+  includes: {
     title: string;
     subTitle: string;
-    upstreamLabel: string;
-    downloadLabel: string;
-    pendingNote: string;
-    cosignNote: string;
-    cards: VariantCard[];
+    groups: IncludesGroup[];
+  };
+  audience: {
+    title: string;
+    cards: AudienceCard[];
+  };
+  download: {
+    title: string;
+    subTitle: string;
+    versionLabel: string;
+    sizeLabel: string;
+    dateLabel: string;
+    archLabel: string;
+    button: string;
+    releases: string;
+    updateNote: string;
+    steps: InstallStep[];
+    rebaseTitle: string;
+    rebaseText: string;
+    keyLink: string;
   };
   stack: {
     title: string;

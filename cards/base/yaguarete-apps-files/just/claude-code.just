@@ -36,7 +36,7 @@ _claude_code_target := "stable"
 install-claude-code:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
 
     yg_info "Claude Code — install (target: {{ _claude_code_target }})"
     yg_check_internet
@@ -108,7 +108,7 @@ install-claude-code:
 update-claude-code:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
 
     if ! command -v claude >/dev/null 2>&1; then
         yg_err "Claude Code is not installed. Run: ujust install-claude-code"
@@ -129,7 +129,7 @@ update-claude-code:
 remove-claude-code:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
 
     yg_warn "About to remove the claude binary, its installed versions and its"
     yg_warn "download cache."

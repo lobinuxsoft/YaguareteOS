@@ -1,0 +1,19 @@
+#!/bin/sh
+# Runs on every install/update, in /app/extra, after flatpak downloads claude.deb.
+set -eu
+# The runtime has no locale data at this point; bsdtar warns without C.
+export LC_ALL=C
+
+bsdtar -Oxf claude.deb data.tar.xz | bsdtar -xf - ./usr/lib/claude-desktop
+rm -rf claude-desktop
+mv usr/lib/claude-desktop claude-desktop
+rm -rf usr claude.deb
+
+# Desktop starts Claude Code through this helper; the shim sends it to the host.
+resources=claude-desktop/resources
+mv "$resources/disclaimer" "$resources/disclaimer.real"
+cp /app/libexec/claude-host-disclaimer "$resources/disclaimer"
+chmod 0755 "$resources/disclaimer"
+
+# Needs a setuid bit flatpak never grants; zypak sandboxes Electron instead.
+rm -f claude-desktop/chrome-sandbox

@@ -1,0 +1,41 @@
+version: 1
+
+# Host side of the ArtCraft Launcher flatpak (flatpaks/artcraft-launcher):
+# lets AI agents (Claude Code on the host, Claude Desktop) use every Craft app
+# the launcher installed, with no limits. Nothing is downloaded here; the MCP
+# gateway (craft-ai-mcp) runs from the launcher flatpak's own files.
+# See docs/artcraft.md.
+
+# flatpak itself comes from cards/base/atomic (our own build).
+packages:
+  - jq
+
+files:
+  - artcraft-agents-files/yaguarete-artcraft-agents
+  - artcraft-agents-files/yaguarete-artcraft-mcp
+  - artcraft-agents-files/yaguarete-artcraft-agents.service
+  - artcraft-agents-files/yaguarete-artcraft-agents.path
+
+postprocess: |-
+  set -eux
+
+  install -Dm0755 /files/artcraft-agents-files/yaguarete-artcraft-agents \
+      /usr/bin/yaguarete-artcraft-agents
+  install -Dm0755 /files/artcraft-agents-files/yaguarete-artcraft-mcp \
+      /usr/bin/yaguarete-artcraft-mcp
+  bash -n /usr/bin/yaguarete-artcraft-agents
+  bash -n /usr/bin/yaguarete-artcraft-mcp
+
+  # Per user: at login, and whenever a flatpak app is installed or removed.
+  install -Dm0644 /files/artcraft-agents-files/yaguarete-artcraft-agents.service \
+      /usr/lib/systemd/user/yaguarete-artcraft-agents.service
+  install -Dm0644 /files/artcraft-agents-files/yaguarete-artcraft-agents.path \
+      /usr/lib/systemd/user/yaguarete-artcraft-agents.path
+  install -dm0755 /usr/lib/systemd/user-preset
+  {
+      echo "enable yaguarete-artcraft-agents.service"
+      echo "enable yaguarete-artcraft-agents.path"
+  } > /usr/lib/systemd/user-preset/80-yaguarete-artcraft-agents.preset
+  systemctl --user --global preset \
+      yaguarete-artcraft-agents.service \
+      yaguarete-artcraft-agents.path

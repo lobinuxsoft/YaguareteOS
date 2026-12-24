@@ -12,7 +12,7 @@ _antigravity_cli_install_url := "https://antigravity.google/cli/install.sh"
 install-antigravity-cli:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
 
     yg_info "Antigravity CLI (agy) — install"
     yg_check_internet
@@ -72,7 +72,7 @@ update-antigravity-cli:
 remove-antigravity-cli:
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
     yg_warn "About to remove the agy binary and its shell completions."
     yg_warn "Your auth and config at $YG_CONFIG_DIR/antigravity is preserved"
     yg_warn "(shared with the IDE — remove-antigravity-ide does not touch it either)."

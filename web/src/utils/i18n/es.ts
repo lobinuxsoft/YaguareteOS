@@ -1,107 +1,256 @@
-import { isoUrl } from '../iso';
 import type { Translations } from './types';
 
 const es: Translations = {
   meta: {
-    pageTitle:
-      'YaguareteOS — Distro KDE para desarrollo y gaming',
-    ogTitle: 'YaguareteOS — KDE para dev y gaming',
+    pageTitle: 'YaguareteOS — Linux para jugar y desarrollar',
+    ogTitle: 'YaguareteOS — Linux para jugar y desarrollar',
     description:
-      'YaguareteOS es una distribución Linux booteable (Fedora Atomic / bootc) orientada al desarrollo y el gaming en handhelds. Daemon de mando/TDP/RGB nativo, slider de VRAM validado por firmware, actualizaciones atómicas y firmada en nuestra propia CI.',
+      'YaguareteOS es una distribución Linux argentina con KDE Plasma, para consolas portátiles, PC y notebooks. Una sola imagen, con lo necesario para jugar y programar ya instalado, y vuelta atrás si una actualización falla.',
   },
   hero: {
     titlePrefix: 'Yaguarete',
     titleSuffix: 'OS',
     subTitle:
-      'Distro KDE handheld-first. HHD (Handheld Daemon) nativo para mando/TDP/RGB, slider de VRAM validado por el firmware desde el propio panel de HHD, apps propias (Yryvu, Tatu) y sesión Gamemode gamescope+Steam. Image-based con bootc, actualizaciones atómicas, firmada en nuestra propia CI.',
-    primaryBtn: 'Leer el README',
-    primaryBtnUrl: 'https://github.com/lobinuxsoft/YaguareteOS#readme',
+      'Linux para jugar y desarrollar, en la consola portátil y en la PC. Viene con lo necesario ya instalado, y si una actualización sale mal, volvés a la anterior.',
+    badge: 'ISO disponible',
+    primaryBtn: 'Descargar la ISO',
+    secondaryBtn: 'Ver qué incluye',
+    facts: [
+      { label: 'Escritorio', value: 'KDE Plasma 6' },
+      { label: 'Base', value: 'Fedora 45 atómica' },
+      { label: 'Placas de video', value: 'AMD, Intel y NVIDIA' },
+      { label: 'Precio', value: 'Gratis, AGPLv3' },
+    ],
   },
-  variants: {
-    title: 'Una sola imagen, todo el hardware',
-    subTitle:
-      'Sin variantes que elegir: una imagen cubre handhelds, desktops, laptops, HTPCs y hardware NVIDIA. Se construye y firma siempre del mismo árbol.',
-    upstreamLabel: 'Base upstream',
-    downloadLabel: 'Descargar ISO',
-    pendingNote: 'ISO en preparación para esta release',
-    cosignNote:
-      'Las releases stable se publican firmadas con cosign. Verificá la firma contra cosign.pub antes de instalar — instrucciones en el README.',
-    cards: [
+  includes: {
+    title: 'Qué viene incluido',
+    subTitle: 'Listo desde el primer arranque, sin seguir guías de foro.',
+    groups: [
       {
-        name: 'yaguareteos',
-        tag: 'Desktop, laptop, handheld y HTPC — AMD, Intel y NVIDIA',
-        description:
-          'Imagen única. Stack de gráficos AMD/Intel de fábrica, drivers NVIDIA propietarios incluidos cuando el hardware los necesita. Sesiones Plasma Desktop, Plasma Mobile y Gamemode (gamescope + Steam) en el mismo boot.',
-        upstream: 'anatase:stable',
-        downloadUrl: isoUrl,
+        title: 'Juegos',
+        svg: 'rocket',
+        items: [
+          { name: 'Steam', detail: 'se instala desde el asistente inicial' },
+          {
+            name: 'Modo juego',
+            detail: 'gamescope y Steam a pantalla completa',
+          },
+          { name: 'HHD', detail: 'mando, consumo (TDP) y luces de la consola' },
+          {
+            name: 'MangoHud',
+            detail: 'FPS, temperaturas y consumo en pantalla',
+          },
+        ],
+      },
+      {
+        title: 'Escritorio',
+        svg: 'dashboard',
+        items: [
+          { name: 'Firefox', detail: 'navegador' },
+          {
+            name: 'Dolphin, Ark y Filelight',
+            detail: 'archivos, comprimidos y espacio en disco',
+          },
+          {
+            name: 'Okular, Gwenview y Kate',
+            detail: 'documentos, imágenes y texto',
+          },
+          { name: 'Discover', detail: 'tienda de aplicaciones, con Flathub' },
+          { name: 'KDE Connect', detail: 'enlace con el teléfono' },
+        ],
+      },
+      {
+        title: 'Desarrollo',
+        svg: 'tools',
+        items: [
+          { name: 'VS Code', detail: 'editor' },
+          {
+            name: 'GCC, Python, Node.js y .NET 10',
+            detail: 'para compilar y programar',
+          },
+          { name: 'Git, Git LFS y Podman', detail: 'versiones y contenedores' },
+          {
+            name: 'kitty y zsh',
+            detail: 'terminal, con la fuente FiraCode',
+          },
+          {
+            name: 'Spaces',
+            detail: 'paquetes de Arch, Fedora, Ubuntu o Kali en la terminal',
+          },
+        ],
+      },
+      {
+        title: 'Asistentes de IA',
+        svg: 'sparks',
+        note: 'Cada servicio pide su propia cuenta. Las aplicaciones de escritorio se bajan solas al conectarte.',
+        items: [
+          { name: 'Claude', detail: 'aplicación de escritorio y Claude Code' },
+          {
+            name: 'Qwen Code',
+            detail: 'aplicación y terminal; sirve con modelos locales',
+          },
+          { name: 'Antigravity', detail: 'editor y terminal' },
+          {
+            name: 'ArtCraft Launcher',
+            detail: 'programas de arte, audio y 3D que un agente puede usar',
+          },
+        ],
+      },
+      {
+        title: 'Hecho por nosotros',
+        svg: 'puzzle',
+        items: [
+          { name: 'Yryvu', detail: 'cliente de Git' },
+          { name: 'Tatu', detail: 'organiza tus juegos pendientes de Steam' },
+          {
+            name: 'Memoria de video',
+            detail:
+              'cuánta RAM usa la placa integrada, desde el panel de la consola',
+          },
+          {
+            name: 'Monitor del modo juego',
+            detail: 'elegís en qué pantalla se abre',
+          },
+        ],
+      },
+      {
+        title: 'A un comando',
+        svg: 'arrowRight',
+        note: 'Se activan con ujust, por ejemplo: ujust yaguarete-setup-shell.',
+        items: [
+          {
+            name: 'Terminal lista',
+            detail: 'zsh, Powerlevel10k y kitty ya configurados',
+          },
+          { name: 'IA local', detail: 'un modelo en tu equipo, para VS Code' },
+        ],
       },
     ],
   },
   stack: {
-    title: 'Stack de gaming de fábrica, dev arriba',
+    title: 'Difícil de romper',
     subTitle:
-      'Steam (Flatpak), gamescope, GameMode, MangoHud, Mesa al día y HHD nativo — y le agregamos lo que necesitamos para el dev cotidiano y para exprimir un handheld. Image-based con bootc: cada update es atómico, rollback en un comando.',
+      'El sistema es una imagen completa que se cambia entera. No quedan actualizaciones a medio instalar.',
     features: [
       {
-        heading: 'Gaming-ready',
+        heading: 'Vuelta atrás',
         content:
-          'Steam (Flatpak), GameMode, gamescope y MangoHud preconfigurados en la sesión Gamemode. Mesa/AMD recientes. HHD (Handheld Daemon) nativo: mando, TDP y RGB out of the box en handhelds como la OneXFly.',
-        svg: 'rocket',
-      },
-      {
-        heading: 'Herramientas propias para handheld',
-        content:
-          'Plugin de HHD para mover el carveout de VRAM del firmware (validado por el kernel, no un workaround de GTT) directo desde el panel de ajustes del handheld, sin terminal. Recetas ujust curadas para Decky Loader, Eden, Antigravity, Claude Code y nuestras propias apps.',
-        svg: 'puzzle',
-      },
-      {
-        heading: 'Atómico e inmutable',
-        content:
-          'Image-based sobre Fedora Atomic con bootc. Cada update es una imagen completa firmada. Rollback inmediato si algo falla.',
+          'La versión anterior queda guardada en el disco. Si algo falla, abrís «Roll Back System» y reiniciás.',
         svg: 'frame',
       },
       {
-        heading: 'Dev-friendly',
+        heading: 'Vos decidís cuándo',
         content:
-          'Terminal lista de fábrica: kitty con zsh, prompt Powerlevel10k y FiraCode Nerd Font con ligatures, en un comando. Claude Code y Antigravity a un `ujust`. Toolbox, distrobox y devcontainer first-class. KDE Plasma como escritorio. Defaults en español, locale es-AR.',
-        svg: 'tools',
+          '«Update System» actualiza el sistema y las aplicaciones Flatpak, y pregunta antes de reiniciar.',
+        svg: 'house',
+      },
+      {
+        heading: 'Imagen firmada',
+        content:
+          'Cada versión estable se firma con nuestra clave, y los equipos instalados la comprueban antes de actualizar.',
+        svg: 'verified',
+      },
+      {
+        heading: 'Tres sesiones',
+        content:
+          'Escritorio Plasma, Plasma Mobile para pantallas táctiles y modo juego. Elegís cuál en la pantalla de inicio.',
+        svg: 'groups',
       },
     ],
   },
+  audience: {
+    title: 'Para quién es',
+    cards: [
+      {
+        title: 'Si querés jugar',
+        intro: 'En una consola portátil o conectado a la tele.',
+        points: [
+          'El mando, el consumo y las luces se ajustan sin salir del juego',
+          'La memoria de video se cambia desde el panel, sin entrar al BIOS',
+          'Es la misma imagen que en el escritorio: enchufás un monitor y tenés una PC',
+        ],
+        note: 'Lo honesto: muchos juegos de Windows andan con Proton, pero algunos con anti-cheat no. Fijate en ProtonDB antes de mudarte.',
+      },
+      {
+        title: 'Si programás o creás',
+        intro: 'Con las herramientas puestas y el sistema base intacto.',
+        points: [
+          'Compiladores, contenedores y editor desde el primer día',
+          'Los paquetes de otras distribuciones van en Spaces, sin tocar el sistema',
+          'Claude Code trabaja sobre tu sistema real, con tu terminal y tus herramientas',
+        ],
+        note: 'Lo honesto: el sistema es de solo lectura y no se usa dnf. Las aplicaciones van por Flatpak y las herramientas por Spaces o contenedores.',
+      },
+    ],
+  },
+  download: {
+    title: 'Descargar',
+    subTitle:
+      'Una sola ISO para consola portátil, PC, notebook y PC para la tele. No hay variantes que elegir.',
+    versionLabel: 'Versión',
+    sizeLabel: 'Tamaño',
+    dateLabel: 'Fecha',
+    archLabel: 'Equipo',
+    button: 'Descargar la ISO',
+    releases: 'Ver las novedades de cada versión',
+    updateNote:
+      'La ISO no se rehace en cada versión. Después de instalar, abrí «Update System» para pasar a la última.',
+    steps: [
+      {
+        title: 'Comprobá la descarga',
+        content:
+          'El resultado tiene que coincidir con el SHA-256 de arriba. En Windows, usá Get-FileHash en PowerShell.',
+        code: 'sha256sum yaguareteos-*.iso',
+      },
+      {
+        title: 'Grabala en un pendrive',
+        content:
+          'Con Fedora Media Writer o balenaEtcher, en Windows o en Linux. Se borra todo lo que tenga el pendrive.',
+      },
+      {
+        title: 'Arrancá e instalá',
+        content:
+          'Encendé el equipo con el pendrive puesto y elegilo en el menú de arranque, con Secure Boot desactivado en el BIOS. Antes de instalar, hacé una copia de tus archivos.',
+      },
+    ],
+    rebaseTitle: '¿Ya usás un sistema bootc?',
+    rebaseText:
+      'Cambiá de imagen sin reinstalar y reiniciá. El sistema anterior queda guardado para volver.',
+    keyLink: 'Clave pública de la firma',
+  },
   faq: {
     title: 'Preguntas frecuentes',
-    subTitle:
-      'Qué es YaguareteOS, cómo se instala, y cómo se relaciona con Anatase y el ecosistema Fedora Atomic.',
+    subTitle: 'Lo que conviene saber antes de instalar.',
     items: [
       {
-        question: '¿YaguareteOS es Anatase con otro logo?',
+        question: '¿Funcionan mis programas de Windows?',
         answer:
-          'No. Sumamos sobre Anatase: un plugin de HHD propio para mover el carveout de VRAM desde el panel del handheld (validado por el firmware/kernel), instaladores propios para nuestras apps —Yryvu y Tatu— y recetas ujust curadas para software de terceros como Eden, Antigravity, Claude Code o Decky Loader, identidad y arte propios (logos, wallpapers, Plymouth, tema KDE) y pipeline propio firmado con cosign sobre nuestro propio registro de contenedores.',
+          'No se instalan tal cual. Muchos juegos andan en Steam con Proton, y varios programas tienen versión para Linux o una alternativa en Discover. Revisá los que no podés dejar antes de mudarte.',
       },
       {
-        question: '¿Qué es el slider de VRAM para handhelds?',
+        question: '¿Necesito otra versión para NVIDIA?',
         answer:
-          'En una APU AMD el firmware expone un conjunto fijo de tamaños de carveout de VRAM (por ejemplo 512 MB a 32 GB en la OneXFly). Nuestro plugin de HHD lo muestra como un selector directo en el panel del handheld: elegís el nivel, confirmás y el sistema reinicia para aplicarlo — sin terminal, sin tocar el BIOS a mano. El valor siempre lo valida el propio firmware.',
+          'No. Es una sola imagen y el controlador de NVIDIA ya viene incluido.',
       },
       {
-        question: '¿Necesito elegir una variante para NVIDIA?',
+        question: '¿Qué es el ajuste de memoria de video?',
         answer:
-          'No. Es una sola imagen: los drivers NVIDIA propietarios ya están incluidos, se activan cuando el kernel detecta el módulo NVIDIA cargado.',
+          'En los equipos con gráficos integrados AMD, la placa usa parte de la RAM. Si el firmware lo permite, elegís cuánta desde el panel de HHD y el sistema reinicia para aplicarlo. Solo aparecen los tamaños que ofrece el propio firmware.',
       },
       {
-        question: '¿Cómo hago rebase desde otro sistema bootc?',
+        question: '¿Cómo instalo programas si el sistema es de solo lectura?',
         answer:
-          'Verificá la firma con cosign contra nuestra clave pública, después corré sudo bootc switch ghcr.io/lobinuxsoft/yaguareteos:stable y reiniciá. El deployment previo queda en disco como target de rollback. Instrucciones paso a paso completas viven en el README.',
+          'Las aplicaciones, desde Discover, que usa Flatpak. Las herramientas de terminal, con Spaces: escribís arch, fedora, ubuntu o kali y usás los paquetes de esa distribución.',
       },
       {
-        question: '¿Cuándo va a haber ISOs descargables?',
+        question: '¿En qué se diferencia de Anatase?',
         answer:
-          'Ya está disponible la primera. Cada promoción a :stable produce un GitHub Release más un item en archive.org con la ISO x86_64. El botón de descarga de la sección de arriba apunta directo a la última publicada. Para usuarios bootc, el rebase sigue siendo directo: sudo bootc switch ghcr.io/lobinuxsoft/yaguareteos:stable.',
+          'YaguareteOS es un fork de Anatase y usa su sistema de construcción. Le sumamos nuestras aplicaciones, los complementos de HHD para memoria de video y monitor, las herramientas de desarrollo y de IA, y una identidad argentina. Publicamos y firmamos nuestras propias imágenes.',
       },
       {
-        question: '¿Dónde viven las releases stable?',
+        question: '¿Qué canales hay?',
         answer:
-          'Cada promoción a :stable produce un GitHub Release más un item con fecha en archive.org (identificador yaguareteos-stable-<YYYYMMDD>). El registro de contenedores sirve los canales :stable, :testing y :unstable para usuarios bootc; los tags con fecha pinean una build específica.',
+          'Dos. :stable es el que siguen los equipos instalados. :test recibe cada cambio primero y es para quien quiera probar y avisar.',
       },
     ],
   },

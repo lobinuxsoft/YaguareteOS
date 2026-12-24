@@ -31,7 +31,7 @@ yaguarete-setup-shell ACTION="":
     #!/usr/bin/bash
     set -euo pipefail
 
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
 
     tag=yaguarete-setup-shell
     log() { logger -t "$tag" -- "$*" 2>/dev/null || true; }

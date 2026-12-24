@@ -46,7 +46,7 @@ _local_ai_ctx_handheld := "16384"
 yaguarete-setup-local-ai ACTION="":
     #!/usr/bin/bash
     set -euo pipefail
-    source /usr/libexec/yaguarete/emu-helpers.sh
+    source /usr/libexec/yaguarete/app-helpers.sh
 
     model_dir="$HOME/.local/share/yaguarete/models"
     unit_dir="$HOME/.config/systemd/user"

@@ -86,7 +86,7 @@ specs:
       file: overrides.patch
 
 files:
-  - keys/yaguarete-mok-ca.crt
+  - keys/anatase-mok-ca.crt
   - keys/yaguarete-cosign.pub
   - keys/yaguarete-gpg.pub.asc
   - keys/anatase-gpg.pub.asc
@@ -422,10 +422,11 @@ postprocess: |
     rm -rf /usr/lib/ostree-boot
     mv /boot /usr/lib/ostree-boot
 
-    # Add our key to the image
+    # Secure Boot enrollment certificate. It has to be the CA that signed the
+    # kernel and GRUB, which come prebuilt from Anatase, not our own.
     mkdir -p /usr/lib/ludos/efi
     openssl x509 \
-        -in /files/keys/yaguarete-mok-ca.crt \
+        -in /files/keys/anatase-mok-ca.crt \
         -outform DER \
         -out /usr/lib/ludos/efi/YAGUARETE-KEY-ENROLLME.der
 

@@ -46,7 +46,15 @@ Images are signed with [our cosign key](cards/base/atomic/keys/yaguarete-cosign.
 
 ### Secure Boot
 
-Not supported yet; keep it turned off. The kernel comes from Anatase and is signed with Anatase's key, while the installer offers YaguareteOS's own key for enrollment, so the two don't match. Tracked in [#126](https://github.com/lobinuxsoft/YaguareteOS/issues/126).
+Keep it turned off unless you want to help test it: enrollment hasn't been confirmed on hardware yet ([#126](https://github.com/lobinuxsoft/YaguareteOS/issues/126)).
+
+The kernel and GRUB come prebuilt from Anatase and are signed with its key, so that is the certificate to enroll. ISOs up to `20261126` offer the wrong one. On an installed system with an image newer than `stable-20261223-2`:
+
+```bash
+sudo mokutil --import /usr/lib/ludos/efi/YAGUARETE-KEY-ENROLLME.der
+```
+
+It asks for a one-time password. Reboot, choose **Enroll MOK** in the blue screen, type that password, and only then turn Secure Boot on in the BIOS.
 
 ## What's included
 

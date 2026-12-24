@@ -17,6 +17,7 @@ on:
       - 'COPYRIGHT'
       - '.gitignore'
       - 'scripts/**'
+      - 'web/**'
 
 permissions:
   contents: read

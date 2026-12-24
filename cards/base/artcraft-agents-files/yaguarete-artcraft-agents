@@ -161,7 +161,8 @@ mcp_options() {
     folder="${agents_dir}/$(display_name "$id")"
     if [ "$id" = solidcraft ]; then
         printf '%s\n' --allow-path "$folder"
-    elif grep -aqF when-closed "$cli_file"; then
+    elif [[ $id != designcraft && $id != figcraft ]] && grep -aqF when-closed "$cli_file"; then
+        # Those two have the option too, but don't start without roots.
         # The open window if there is one. A flatpak can't start its app from
         # here, so without a window it works headless in its agent folder.
         # No roots: they would make some apps ignore the open window.

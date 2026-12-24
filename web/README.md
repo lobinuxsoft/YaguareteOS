@@ -1,6 +1,6 @@
 # YaguareteOS — landing source
 
-Astro 6 + Tailwind 4 + GSAP + Lenis. Builds to <https://lobinuxsoft.github.io/YaguareteOS/>.
+Astro 6 + Tailwind 4 + Preline + Lenis. Builds to <https://lobinuxsoft.github.io/YaguareteOS/>.
 
 Forked from [ScrewFast](https://github.com/mearashadowfax/ScrewFast) (MIT). Brand colours, content, assets and copy are YaguareteOS.
 

@@ -5,8 +5,9 @@
 // perderíamos el prefijo /YaguareteOS.
 
 const navBarLinks = [
-  { name: 'Variantes', url: '#variants' },
-  { name: 'Stack', url: '#stack' },
+  { name: 'Qué incluye', url: '#includes' },
+  { name: 'Para quién', url: '#audience' },
+  { name: 'Descargar', url: '#variants' },
   { name: 'Preguntas', url: '#faq' },
 ];
 

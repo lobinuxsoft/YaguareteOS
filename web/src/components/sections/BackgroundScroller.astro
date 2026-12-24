@@ -6,9 +6,7 @@ import bgStack from '@images/bg_stack.webp';
 import bgFaq from '@images/bg_faq.webp';
 
 // Section-tied full-bleed backgrounds. Each entry's `id` matches an anchor
-// in the rewritten landing (#variants, #stack, #faq) plus `hero` for the
-// initial viewport (the page top has no explicit anchor, so the observer
-// falls back to the hero bg when nothing else is intersecting).
+// of the landing; the script below maps the remaining sections to one of them.
 const backgrounds = [
   { id: 'hero', src: bgHero, alt: 'Selva oscura — jungla nocturna' },
   { id: 'variants', src: bgVariants, alt: 'Amanecer — variantes y hardware' },
@@ -56,13 +54,22 @@ const backgrounds = [
   // Cross-fade the section-tied background as the user scrolls. We watch the
   // section anchors that already exist in the landing and switch the bg
   // image whose data-bg-id matches the most visible one.
-  const SECTION_IDS = ['hero', 'variants', 'stack', 'faq'] as const;
+  const BACKGROUND_OF = {
+    hero: 'hero',
+    includes: 'stack',
+    stack: 'stack',
+    audience: 'variants',
+    variants: 'variants',
+    faq: 'faq',
+  } as const;
 
-  type SectionId = (typeof SECTION_IDS)[number];
+  type SectionId = keyof typeof BACKGROUND_OF;
+
+  const SECTION_IDS = Object.keys(BACKGROUND_OF) as SectionId[];
 
   function setActiveBg(id: SectionId) {
     document.querySelectorAll<HTMLElement>('[data-bg-id]').forEach(el => {
-      const active = el.dataset.bgId === id;
+      const active = el.dataset.bgId === BACKGROUND_OF[id];
       el.classList.toggle('opacity-100', active);
       el.classList.toggle('opacity-0', !active);
     });
@@ -71,9 +78,7 @@ const backgrounds = [
   // Track visibility ratios so we always pick the section with the largest
   // viewport overlap — avoids flickering when two sections briefly share the
   // viewport at boundaries.
-  const ratios = new Map<SectionId, number>(
-    SECTION_IDS.map(id => [id, 0])
-  );
+  const ratios = new Map<SectionId, number>(SECTION_IDS.map(id => [id, 0]));
 
   function pickMostVisible(): SectionId {
     let best: SectionId = 'hero';

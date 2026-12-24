@@ -68,6 +68,11 @@ jobs:
               if [ "$status" = 206 ]; then
                   echo "ISO from ${tag}: ${url}"
                   echo "PUBLIC_ISO_URL=${url}" >> "$GITHUB_ENV"
+                  # Shown on the page; left out if archive.org doesn't give them.
+                  bytes=$(curl -sIL "$url" | tr -d '\r' | awk 'tolower($1)=="content-length:" {n=$2} END {print n}' || true)
+                  sha256=$(curl -sfL "${url}-CHECKSUM" | grep -oE '^[0-9a-f]{64}' | head -1 || true)
+                  if [[ $bytes =~ ^[0-9]+$ ]]; then echo "PUBLIC_ISO_BYTES=${bytes}" >> "$GITHUB_ENV"; fi
+                  if [ -n "$sha256" ]; then echo "PUBLIC_ISO_SHA256=${sha256}" >> "$GITHUB_ENV"; fi
                   exit 0
               fi
               echo "::warning::${tag} ISO answered ${status}, trying an older release"

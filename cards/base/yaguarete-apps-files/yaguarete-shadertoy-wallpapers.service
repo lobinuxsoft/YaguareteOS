@@ -1,0 +1,20 @@
+[Unit]
+Description=Install Shadertoy Wallpapers for this user (once; the app updates itself)
+Documentation=https://github.com/lobinuxsoft/shadertoy-wallpapers
+# Installed once per account; the record is also kept when the user removes the app.
+ConditionPathExists=!%S/yaguarete/shadertoy-wallpapers-installed
+# Retry for as long as there is no network.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/yaguarete/shadertoy-wallpapers-install --auto
+# 75: no network yet, so try again later. 2: a bad release or signature, so wait for the next
+# login rather than downloading it again and again.
+Restart=on-failure
+RestartSec=15min
+RestartPreventExitStatus=2
+Nice=10
+
+[Install]
+WantedBy=default.target

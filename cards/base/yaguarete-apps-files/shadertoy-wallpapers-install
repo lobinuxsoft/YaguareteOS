@@ -1,0 +1,109 @@
+#!/usr/bin/bash
+# YaguareteOS — installs Shadertoy Wallpapers (lobinuxsoft/shadertoy-wallpapers) for the
+# current user, as the AppImage of its latest GitHub release.
+#
+# The app then updates itself (Tauri updater, signed), independent of the system image; the
+# image only brings what it needs from the system (qsb, Qt Multimedia, minisign). The app also
+# installs and updates its own Plasma wallpaper plugin in ~/.local/share/plasma/wallpapers.
+#
+#   shadertoy-wallpapers-install          install, or replace with the latest release
+#   shadertoy-wallpapers-install --auto   what the user service runs at login: installs once per
+#                                         user and never again, so an AppImage the user removed
+#                                         or one the app already updated is left alone
+#
+# Exit codes: 0 done or nothing to do, 75 no network (the service retries later),
+# 2 the release or its signature is wrong (no retry until the next login).
+set -euo pipefail
+source "${YAGUARETE_HELPERS:-/usr/libexec/yaguarete/app-helpers.sh}"
+
+REPO="lobinuxsoft/shadertoy-wallpapers"
+APP_ID="shadertoy-wallpapers"
+BIN="$YG_APPS_DIR/ShadertoyWallpapers.AppImage"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yaguarete"
+MARKER="$STATE_DIR/shadertoy-wallpapers-installed"
+# The updater's public key, from app/src-tauri/tauri.conf.json (plugins.updater.pubkey) in the
+# app's repository, decoded. Every release's .sig is made with its private half.
+PUBKEY="untrusted comment: minisign public key: C538E747CC42E358
+RWRY40LMR+c4xUwDaZ3oMlvsDx7VZzEq3+xCQjzVTt0py+ZowXAiEB/K"
+
+# Waits for an answer, not for a whole download: a slow transfer goes on while data arrives,
+# and only 60 s with no answer or no data stops it.
+fetch() { curl -fL --retry 3 --connect-timeout 60 --speed-limit 1 --speed-time 60 "$@"; }
+
+auto=false
+[[ "${1:-}" == "--auto" ]] && auto=true
+
+mark() {
+    mkdir -p "$STATE_DIR"
+    printf '%s\n' "$1" > "$MARKER"
+}
+
+if $auto; then
+    [[ -e "$MARKER" ]] && exit 0
+    if [[ -x "$BIN" ]]; then
+        mark "found"
+        exit 0
+    fi
+fi
+
+yg_info "Shadertoy Wallpapers — resolving the latest release"
+if ! release=$(fetch -sS "https://api.github.com/repos/$REPO/releases/latest"); then
+    yg_warn "Could not reach GitHub; try again later."
+    exit 75
+fi
+tag=$(jq -r '.tag_name' <<<"$release")
+version="${tag#v}"
+asset="${APP_ID}_${version}_amd64.AppImage"
+url=$(jq -r --arg n "$asset" '.assets[] | select(.name == $n) | .browser_download_url' <<<"$release")
+sig_url=$(jq -r --arg n "$asset.sig" '.assets[] | select(.name == $n) | .browser_download_url' <<<"$release")
+if [[ -z "$url" || "$url" == "null" || -z "$sig_url" || "$sig_url" == "null" ]]; then
+    yg_err "Release $tag has no $asset with its signature."
+    exit 2
+fi
+
+mkdir -p "$YG_APPS_DIR"
+work=$(mktemp -d "$YG_APPS_DIR/.shadertoy-wallpapers.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+yg_info "Downloading $asset"
+if ! fetch -sS -o "$work/app.AppImage" "$url" || ! fetch -sS -o "$work/app.sig" "$sig_url"; then
+    yg_warn "The download did not finish; try again later."
+    exit 75
+fi
+
+# The .sig is a minisign signature, base64-encoded. Its trusted comment names the file, so an
+# older signed release can't stand in for this one.
+printf '%s\n' "$PUBKEY" > "$work/key.pub"
+base64 -d "$work/app.sig" > "$work/app.minisig"
+if ! verified=$(minisign -V -p "$work/key.pub" -m "$work/app.AppImage" -x "$work/app.minisig" 2>&1) \
+    || ! grep -q "file:$asset" <<<"$verified"; then
+    yg_err "The signature of $asset does not match the app's key; nothing was installed."
+    exit 2
+fi
+yg_ok "Signature verified."
+
+chmod +x "$work/app.AppImage"
+mv -f "$work/app.AppImage" "$BIN"
+
+# Menu entry and icon from the AppImage. The entry must be named after the app id the window
+# announces (shadertoy-wallpapers), or KDE shows a generic icon.
+(
+    cd "$work"
+    "$BIN" --appimage-extract >/dev/null 2>&1
+)
+root="$work/squashfs-root"
+if [[ -f "$root/$APP_ID.desktop" ]]; then
+    mkdir -p "$YG_DESKTOP_DIR"
+    sed "s|^Exec=.*|Exec=\"$BIN\"|; s|^Icon=.*|Icon=$APP_ID|" "$root/$APP_ID.desktop" \
+        > "$YG_DESKTOP_DIR/$APP_ID.desktop"
+    for icon in "$root"/usr/share/icons/hicolor/*/apps/"$APP_ID".png; do
+        size=$(basename "$(dirname "$(dirname "$icon")")")
+        [[ "$size" =~ ^[0-9]+x[0-9]+$ ]] || continue
+        install -Dm0644 "$icon" "$YG_ICON_ROOT/$size/apps/$APP_ID.png"
+    done
+    yg_refresh_desktop_db
+else
+    yg_warn "No $APP_ID.desktop in the AppImage; it won't show in the menu (run $BIN)."
+fi
+
+mark "$version"
+yg_ok "Shadertoy Wallpapers $version installed at $BIN; it updates itself from now on."

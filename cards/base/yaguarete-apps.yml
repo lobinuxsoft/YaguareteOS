@@ -14,6 +14,11 @@ packages:
   - unzip
   - binutils
   - git
+  # Shadertoy Wallpapers: qsb compiles the shaders, Qt Multimedia plays the ones with video,
+  # minisign checks the AppImage's signature on install.
+  - qt6-qtshadertools
+  - qt6-qtmultimedia
+  - minisign
 
 files:
   - yaguarete-apps-files/app-helpers.sh
@@ -26,6 +31,9 @@ files:
   - yaguarete-apps-files/just/antigravity-ide.just
   - yaguarete-apps-files/just/antigravity-cli.just
   - yaguarete-apps-files/just/local-ai.just
+  - yaguarete-apps-files/just/shadertoy-wallpapers.just
+  - yaguarete-apps-files/shadertoy-wallpapers-install
+  - yaguarete-apps-files/yaguarete-shadertoy-wallpapers.service
   - yaguarete-apps-files/just/shell.just
   - yaguarete-apps-files/shell/kitty.conf
   - yaguarete-apps-files/shell/p10k.zsh
@@ -42,6 +50,18 @@ postprocess: |
   for f in /files/yaguarete-apps-files/just/*.just; do
       install -Dm0644 "$f" "/usr/share/yaguarete/just/$(basename "$f")"
   done
+
+  # Shadertoy Wallpapers: installed once per account at login, as an AppImage that then
+  # updates itself, independent of the image (unlike the tools baked into /etc/skel below).
+  install -Dm0755 /files/yaguarete-apps-files/shadertoy-wallpapers-install \
+      /usr/libexec/yaguarete/shadertoy-wallpapers-install
+  bash -n /usr/libexec/yaguarete/shadertoy-wallpapers-install
+  install -Dm0644 /files/yaguarete-apps-files/yaguarete-shadertoy-wallpapers.service \
+      /usr/lib/systemd/user/yaguarete-shadertoy-wallpapers.service
+  install -dm0755 /usr/lib/systemd/user-preset
+  echo "enable yaguarete-shadertoy-wallpapers.service" \
+      > /usr/lib/systemd/user-preset/80-yaguarete-shadertoy-wallpapers.preset
+  systemctl --user --global preset yaguarete-shadertoy-wallpapers.service
 
   install -dm0755 /usr/share/yaguarete/shell
   install -Dm0644 /files/yaguarete-apps-files/shell/kitty.conf /usr/share/yaguarete/shell/kitty.conf

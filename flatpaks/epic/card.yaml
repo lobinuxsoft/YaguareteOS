@@ -17,6 +17,14 @@ flatpak:
     --filesystem=xdg-run/tray-icon:create
     --filesystem=~/Games:create
     --env=GTK_USE_PORTAL=1
+    # Extra-data: each machine downloads the AppImage from Epic. The published
+    # repo can't hold it (GitHub rejects files over 100 MB). Same version and
+    # checksum as Source0 in the spec; bump both together.
+    "--metadata=Extra Data=name=EpicGamesLauncher-x86_64.AppImage"
+    "--metadata=Extra Data=uri=https://content-download-egs.distro.on.epicgames.com/Builds/EGLv2/0.120.0%2Bgc4bf6af/Linux/EpicGamesLauncher-x86_64.AppImage"
+    "--metadata=Extra Data=checksum=a404d4e02e2f95cd1302a37afcaae1b6907a96f157d258d08086317d5253a2b8"
+    "--metadata=Extra Data=size=191846904"
+    "--metadata=Extra Data=installed-size=191846904"
 
 build-deps:
   - rpm-build

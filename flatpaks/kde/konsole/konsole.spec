@@ -8,7 +8,7 @@
 
 Name:    konsole
 Summary: KDE Terminal emulator
-Version: 26.08.0
+Version: 26.12.0
 Release: 1%{?dist}
 
 License: CC0-1.0 AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.0-only AND LGPL-2.1-only AND LGPL-3.0-only AND (GPL-2.0-only OR GPL-3.0-only) AND (LGPL-2.1-only OR LGPL-3.0-only)
@@ -68,6 +68,9 @@ BuildRequires: cmake(libssh)
 BuildRequires: pkgconfig(x11)
 BuildRequires: appstream
 BuildRequires: xorg-x11-server-Xvfb dbus-x11
+# ProcessInfoTest uses which; TerminalInterfaceTest runs top.
+BuildRequires: which
+BuildRequires: procps-ng
 %endif
 
 # translations moved here
@@ -116,6 +119,7 @@ xvfb-run -a bash -c "%ctest" || :
 
 %files -f konsole.lang
 %doc README*
+%{_kf6_datadir}/config.kcfg/konsole.kcfg
 %{_kf6_bindir}/konsole
 %{_kf6_bindir}/konsoleprofile
 %{_kf6_datadir}/applications/org.kde.konsole.desktop
@@ -139,6 +143,28 @@ xvfb-run -a bash -c "%ctest" || :
 
 
 %changelog
+* Wed Dec 09 2026 Steve Cossette <farchord@gmail.com> - 26.12.0-1
+- 26.12.0
+
+* Fri Nov 27 2026 Steve Cossette <farchord@gmail.com> - 26.11.90-1
+- 26.11.90
+
+* Sun Nov 15 2026 Steve Cossette <farchord@gmail.com> - 26.11.80-1
+- 26.11.80
+
+* Sun Nov 08 2026 Steve Cossette <farchord@gmail.com> - 26.08.3-1
+- 26.08.3
+
+* Thu Nov 05 2026 Jan Grulich <jgrulich@redhat.com> - 26.08.2-2
+- Upstream backport:
+  Add per-indicator settings for container tab color and terminal footer
+
+* Thu Oct 08 2026 Steve Cossette <farchord@gmail.com> - 26.08.2-1
+- 26.08.2
+
+* Wed Sep 09 2026 Steve Cossette <farchord@gmail.com> - 26.08.1-1
+- 26.08.1
+
 * Fri Aug 14 2026 Steve Cossette <farchord@gmail.com> - 26.08.0-1
 - 26.08.0
 

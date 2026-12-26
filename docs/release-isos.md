@@ -70,7 +70,10 @@ and deletes the local copy.
 Nothing to edit. When `publish_isos.sh` appends the ISO link to the release,
 the `release: edited` event redeploys the site (`pages.yml`), which picks the
 newest stable release whose ISO answers `206`. If none does, the site keeps
-the fallback in `web/src/utils/iso.ts`. To redeploy by hand:
+the fallback in `web/src/utils/iso.ts`.
+
+It also redeploys after every promotion: the specs section reads its versions
+from the `:stable` manifest (`web/src/utils/specs.ts`). To redeploy by hand:
 
 ```bash
 gh workflow run pages.yml

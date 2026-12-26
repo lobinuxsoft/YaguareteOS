@@ -2,7 +2,16 @@ export interface IncludesGroup {
   title: string;
   svg: string;
   note?: string;
-  items: { name: string; detail: string }[];
+  items: { name: string; detail: string; url?: string }[];
+}
+
+/** `value` and `note` take the {placeholders} listed in utils/specs.ts. */
+export interface SpecsGroup {
+  title: string;
+  svg: string;
+  rows: { label: string; value: string }[];
+  note?: string;
+  link?: { name: string; url: string };
 }
 
 export interface AudienceCard {
@@ -48,6 +57,13 @@ export interface Translations {
     title: string;
     subTitle: string;
     groups: IncludesGroup[];
+  };
+  specs: {
+    title: string;
+    subTitle: string;
+    /** Shown when the ISO on offer is not the stable version. */
+    isoNote: string;
+    groups: SpecsGroup[];
   };
   audience: {
     title: string;

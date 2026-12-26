@@ -14,8 +14,8 @@
 
 Name:    okular
 Summary: A document viewer
-Version: 26.08.0
-Release: 2%{?dist}
+Version: 26.12.0
+Release: 1%{?dist}
 
 License: GPL-2.0-only
 URL:     https://www.kde.org/applications/graphics/okular/
@@ -30,10 +30,6 @@ URL:     https://www.kde.org/applications/graphics/okular/
 Source0: https://download.kde.org/%{stable}/release-service/%{version}/src/%{name}-%{version}.tar.xz
 
 ## upstream patches (master branch)
-
-# Initialize m_pasteAnnotation (Fixes a crash with Kile)
-# https://invent.kde.org/graphics/okular/-/commit/e322356cd1b5fae4fb71ff61b248fcb352d189cb
-Patch0:        e322356cd1b5fae4fb71ff61b248fcb352d189cb.patch
 
 BuildRequires: desktop-file-utils
 BuildRequires: libappstream-glib
@@ -225,6 +221,27 @@ appstream-util validate-relax --nonet %{buildroot}%{_kf6_metainfodir}/org.kde.ok
 
 
 %changelog
+* Wed Dec 09 2026 Steve Cossette <farchord@gmail.com> - 26.12.0-1
+- 26.12.0
+
+* Fri Nov 27 2026 Steve Cossette <farchord@gmail.com> - 26.11.90-1
+- 26.11.90
+
+* Sun Nov 15 2026 Steve Cossette <farchord@gmail.com> - 26.11.80-1
+- 26.11.80
+
+* Sun Nov 08 2026 Steve Cossette <farchord@gmail.com> - 26.08.3-1
+- 26.08.3
+
+* Fri Oct 23 2026 Jan Grulich <jgrulich@redhat.com> - 26.08.2-2
+- Rebuild (qt6)
+
+* Thu Oct 08 2026 Steve Cossette <farchord@gmail.com> - 26.08.2-1
+- 26.08.2
+
+* Wed Sep 09 2026 Steve Cossette <farchord@gmail.com> - 26.08.1-1
+- 26.08.1
+
 * Wed Aug 26 2026 Steve Cossette <farchord@gmail.com> - 26.08.0-2
 - Added upstream patch to fix kile crashing on start
 

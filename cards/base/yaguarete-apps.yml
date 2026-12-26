@@ -14,7 +14,7 @@ packages:
   - unzip
   - binutils
   - git
-  # Shadertoy Wallpapers: qsb compiles the shaders, Qt Multimedia plays the ones with video,
+  # Ñandutí (shadertoy-wallpapers): qsb compiles the shaders, Qt Multimedia plays the ones with video,
   # minisign checks the AppImage's signature on install.
   - qt6-qtshadertools
   - qt6-qtmultimedia
@@ -31,7 +31,7 @@ files:
   - yaguarete-apps-files/just/antigravity-ide.just
   - yaguarete-apps-files/just/antigravity-cli.just
   - yaguarete-apps-files/just/local-ai.just
-  - yaguarete-apps-files/just/shadertoy-wallpapers.just
+  - yaguarete-apps-files/just/nanduti.just
   - yaguarete-apps-files/shadertoy-wallpapers-install
   - yaguarete-apps-files/yaguarete-shadertoy-wallpapers.service
   - yaguarete-apps-files/just/shell.just
@@ -51,7 +51,7 @@ postprocess: |
       install -Dm0644 "$f" "/usr/share/yaguarete/just/$(basename "$f")"
   done
 
-  # Shadertoy Wallpapers: installed once per account at login, as an AppImage that then
+  # Ñandutí (shadertoy-wallpapers): installed once per account at login, as an AppImage that then
   # updates itself, independent of the image (unlike the tools baked into /etc/skel below).
   install -Dm0755 /files/yaguarete-apps-files/shadertoy-wallpapers-install \
       /usr/libexec/yaguarete/shadertoy-wallpapers-install

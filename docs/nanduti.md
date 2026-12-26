@@ -1,12 +1,16 @@
-# Shadertoy Wallpapers
+# Ñandutí
 
-[Shadertoy Wallpapers](https://github.com/lobinuxsoft/shadertoy-wallpapers) (GPL-3.0-or-later)
+[Ñandutí](https://github.com/lobinuxsoft/nanduti) (GPL-3.0-or-later), inspired by Shadertoy,
 makes animated KDE Plasma wallpapers from Shadertoy shaders. It is a Tauri app plus a Plasma
 wallpaper plugin, and the app installs and updates the plugin itself.
 
 It updates independently of the image: each account gets the release's AppImage once, and from
 then on the app's own updater (signed releases, `latest.json`) replaces that AppImage. The image
 only brings what the app needs from the system.
+
+It used to be called Shadertoy Wallpapers. Its releases, app id and signing key keep
+`shadertoy-wallpapers`, and so do the installer, the service, the AppImage and the record of the
+first install: accounts that already have the app keep that one copy, with nothing reinstalled.
 
 ## Pieces
 
@@ -15,7 +19,7 @@ only brings what the app needs from the system.
 | System packages | `cards/base/yaguarete-apps.yml` | `qt6-qtshadertools` (`qsb`, which compiles the shaders), `qt6-qtmultimedia` (shaders with video), `minisign` (checks the download). |
 | Installer | `yaguarete-apps-files/shadertoy-wallpapers-install` → `/usr/libexec/yaguarete/` | Downloads the latest release's AppImage to `~/Applications/ShadertoyWallpapers.AppImage`, checks its minisign signature against the app's updater key, and adds the menu entry and icon. |
 | Login service | `yaguarete-apps-files/yaguarete-shadertoy-wallpapers.service` → `/usr/lib/systemd/user/`, enabled by a user preset | Runs the installer with `--auto` at each login until it has installed once for that account. |
-| Recipes | `yaguarete-apps-files/just/shadertoy-wallpapers.just` | `ujust install-shadertoy-wallpapers`, `update-shadertoy-wallpapers`, `remove-shadertoy-wallpapers`. |
+| Recipes | `yaguarete-apps-files/just/nanduti.just` | `ujust install-nanduti`, `update-nanduti`, `remove-nanduti`. The old `*-shadertoy-wallpapers` names are aliases. |
 
 ## How the first install behaves
 

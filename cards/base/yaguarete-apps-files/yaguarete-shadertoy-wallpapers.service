@@ -1,6 +1,6 @@
 [Unit]
-Description=Install Shadertoy Wallpapers for this user (once; the app updates itself)
-Documentation=https://github.com/lobinuxsoft/shadertoy-wallpapers
+Description=Install Ñandutí for this user (once; the app updates itself)
+Documentation=https://github.com/lobinuxsoft/nanduti
 # Installed once per account; the record is also kept when the user removes the app.
 ConditionPathExists=!%S/yaguarete/shadertoy-wallpapers-installed
 # Retry for as long as there is no network.

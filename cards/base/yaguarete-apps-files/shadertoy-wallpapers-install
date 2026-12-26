@@ -1,6 +1,9 @@
 #!/usr/bin/bash
-# YaguareteOS — installs Shadertoy Wallpapers (lobinuxsoft/shadertoy-wallpapers) for the
-# current user, as the AppImage of its latest GitHub release.
+# YaguareteOS — installs Ñandutí (lobinuxsoft/nanduti) for the current user, as the AppImage of
+# its latest GitHub release.
+#
+# The app used to be called Shadertoy Wallpapers. Its releases, app id and signing key keep that
+# name, and so do the paths here: changing them would leave installed copies with two apps.
 #
 # The app then updates itself (Tauri updater, signed), independent of the system image; the
 # image only brings what it needs from the system (qsb, Qt Multimedia, minisign). The app also
@@ -16,7 +19,7 @@
 set -euo pipefail
 source "${YAGUARETE_HELPERS:-/usr/libexec/yaguarete/app-helpers.sh}"
 
-REPO="lobinuxsoft/shadertoy-wallpapers"
+REPO="lobinuxsoft/nanduti"
 APP_ID="shadertoy-wallpapers"
 BIN="$YG_APPS_DIR/ShadertoyWallpapers.AppImage"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yaguarete"
@@ -46,7 +49,7 @@ if $auto; then
     fi
 fi
 
-yg_info "Shadertoy Wallpapers — resolving the latest release"
+yg_info "Ñandutí — resolving the latest release"
 if ! release=$(fetch -sS "https://api.github.com/repos/$REPO/releases/latest"); then
     yg_warn "Could not reach GitHub; try again later."
     exit 75
@@ -106,4 +109,4 @@ else
 fi
 
 mark "$version"
-yg_ok "Shadertoy Wallpapers $version installed at $BIN; it updates itself from now on."
+yg_ok "Ñandutí $version installed at $BIN; it updates itself from now on."

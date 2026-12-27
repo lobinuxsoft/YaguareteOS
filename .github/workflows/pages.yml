@@ -19,6 +19,11 @@ on:
   # the site with it.
   release:
     types: [edited]
+  # The specs section reads its versions from :stable, so follow promotions.
+  # The release promote.yml creates can't trigger this: it uses GITHUB_TOKEN.
+  workflow_run:
+    workflows: ['Promote Test to Stable']
+    types: [completed]
   workflow_dispatch:
 
 permissions: {}
@@ -31,6 +36,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read

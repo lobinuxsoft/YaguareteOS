@@ -6,6 +6,7 @@
 
 const navBarLinks = [
   { name: "What's included", url: '#includes' },
+  { name: 'Specs', url: '#specs' },
   { name: "Who it's for", url: '#audience' },
   { name: 'Download', url: '#variants' },
   { name: 'FAQ', url: '#faq' },

@@ -32,6 +32,10 @@ const es: Translations = {
         items: [
           { name: 'Steam', detail: 'se instala desde el asistente inicial' },
           {
+            name: 'Epic Games Launcher',
+            detail: 'se instala desde Discover',
+          },
+          {
             name: 'Modo juego',
             detail: 'gamescope y Steam a pantalla completa',
           },
@@ -100,8 +104,21 @@ const es: Translations = {
         title: 'Hecho por nosotros',
         svg: 'puzzle',
         items: [
-          { name: 'Yryvu', detail: 'cliente de Git' },
-          { name: 'Tatu', detail: 'organiza tus juegos pendientes de Steam' },
+          {
+            name: 'Ñandutí',
+            detail: 'fondos animados con shaders, inspirado en Shadertoy',
+            url: 'https://github.com/lobinuxsoft/nanduti',
+          },
+          {
+            name: 'Yryvu',
+            detail: 'cliente de Git',
+            url: 'https://github.com/lobinuxsoft/yryvu',
+          },
+          {
+            name: 'Tatu',
+            detail: 'organiza tus juegos pendientes de Steam',
+            url: 'https://github.com/lobinuxsoft/tatu',
+          },
           {
             name: 'Memoria de video',
             detail:
@@ -124,6 +141,96 @@ const es: Translations = {
           },
           { name: 'IA local', detail: 'un modelo en tu equipo, para VS Code' },
         ],
+      },
+    ],
+  },
+  specs: {
+    title: 'Ficha técnica',
+    subTitle: 'Lo que trae la versión estable {image}.',
+    isoNote:
+      'La ISO es la {iso}, con algunas versiones anteriores a estas. Al abrir «Update System» quedás en la {image}.',
+    groups: [
+      {
+        title: 'Requisitos',
+        svg: 'checkCircle',
+        rows: [
+          { label: 'Procesador', value: 'AMD o Intel de 64 bits (x86_64)' },
+          { label: 'Arranque', value: 'UEFI, con Secure Boot desactivado' },
+          {
+            label: 'Placa de video',
+            value: 'AMD, Intel, o NVIDIA desde GTX 16 y RTX 20',
+          },
+          { label: 'RAM y disco', value: '4 GB y 40 GB, según Fedora' },
+          { label: 'Pendrive', value: 'Más grande que la ISO ({isoSize})' },
+        ],
+        note: 'Los 4 GB y 40 GB son la recomendación general de Fedora, nuestra base. Todavía no medimos un mínimo propio, y los juegos piden más.',
+        link: {
+          name: 'Recomendación de Fedora',
+          url: 'https://fedoraproject.org/kde/download/',
+        },
+      },
+      {
+        title: 'Sistema',
+        svg: 'frame',
+        rows: [
+          { label: 'Base', value: 'Fedora {fedora} atómica' },
+          { label: 'Kernel', value: 'Linux {kernel}' },
+          { label: 'Imagen', value: 'bootc {bootc}, solo lectura' },
+          { label: 'systemd', value: '{systemd}' },
+          { label: 'Disco', value: 'Btrfs, comprimido con zstd' },
+          { label: 'Memoria extra', value: 'zram, hasta 16 GB' },
+        ],
+      },
+      {
+        title: 'Video y juegos',
+        svg: 'rocket',
+        rows: [
+          { label: 'AMD e Intel', value: 'Mesa {mesa}' },
+          { label: 'NVIDIA', value: 'Controlador {nvidia}' },
+          { label: 'gamescope', value: '{gamescope}' },
+          { label: 'MangoHud', value: '{mangohud}' },
+          { label: 'HHD', value: '{hhd}' },
+        ],
+      },
+      {
+        title: 'Escritorio',
+        svg: 'dashboard',
+        rows: [
+          { label: 'KDE Plasma', value: '{plasma}, en Wayland' },
+          { label: 'Qt', value: '{qt}' },
+          { label: 'KDE Frameworks', value: '{frameworks}' },
+          { label: 'Sonido', value: 'PipeWire {pipewire}' },
+          { label: 'Firefox', value: '{firefox}' },
+        ],
+      },
+      {
+        title: 'Desarrollo',
+        svg: 'tools',
+        rows: [
+          { label: 'GCC', value: '{gcc}' },
+          { label: 'Python', value: '{python}' },
+          { label: 'Node.js', value: '{node}' },
+          { label: '.NET SDK', value: '{dotnet}' },
+          { label: 'Podman', value: '{podman}' },
+          { label: 'Git', value: '{git}' },
+        ],
+      },
+      {
+        title: 'Consolas portátiles',
+        svg: 'puzzle',
+        rows: [
+          { label: 'Lenovo', value: 'Legion Go, Go S y Go 2' },
+          { label: 'ASUS', value: 'ROG Ally y Xbox Ally' },
+          { label: 'OneXPlayer', value: 'F1, X1, G1, 2 y Mini' },
+          { label: 'GPD', value: 'Win 4, Win Mini y Win Max 2' },
+          { label: 'MSI', value: 'Claw' },
+          { label: 'AYANEO', value: '3, 2, Air, Kun, Slide y más' },
+        ],
+        note: 'Son equipos que maneja HHD, el programa de los controles. No los probamos todos, y en algunos falta el giroscopio, las luces o el consumo.',
+        link: {
+          name: 'Lista completa de HHD',
+          url: 'https://github.com/hhd-dev/hhd#readme',
+        },
       },
     ],
   },
@@ -230,7 +337,7 @@ const es: Translations = {
       {
         question: '¿Necesito otra versión para NVIDIA?',
         answer:
-          'No. Es una sola imagen y el controlador de NVIDIA ya viene incluido.',
+          'No. Es una sola imagen y el controlador de NVIDIA ya viene incluido. Sirve para las GTX 16, las RTX 20 y las más nuevas. NVIDIA dejó afuera de este controlador a las GTX 10 y anteriores.',
       },
       {
         question: '¿Qué es el ajuste de memoria de video?',

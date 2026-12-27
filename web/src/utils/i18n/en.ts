@@ -31,6 +31,7 @@ const en: Translations = {
         svg: 'rocket',
         items: [
           { name: 'Steam', detail: 'installed from the first-boot assistant' },
+          { name: 'Epic Games Launcher', detail: 'installed from Discover' },
           { name: 'Gamemode', detail: 'gamescope and Steam in full screen' },
           {
             name: 'HHD',
@@ -100,8 +101,21 @@ const en: Translations = {
         title: 'Made by us',
         svg: 'puzzle',
         items: [
-          { name: 'Yryvu', detail: 'Git client' },
-          { name: 'Tatu', detail: 'sorts your Steam backlog' },
+          {
+            name: 'Ñandutí',
+            detail: 'animated shader wallpapers, inspired by Shadertoy',
+            url: 'https://github.com/lobinuxsoft/nanduti',
+          },
+          {
+            name: 'Yryvu',
+            detail: 'Git client',
+            url: 'https://github.com/lobinuxsoft/yryvu',
+          },
+          {
+            name: 'Tatu',
+            detail: 'sorts your Steam backlog',
+            url: 'https://github.com/lobinuxsoft/tatu',
+          },
           {
             name: 'Video memory',
             detail:
@@ -119,10 +133,104 @@ const en: Translations = {
         note: 'Set up with ujust, for example: ujust yaguarete-setup-shell.',
         items: [
           {
+            name: 'Ready-made terminal',
+            detail: 'zsh, Powerlevel10k and kitty already set up',
+          },
+          {
             name: 'Local AI',
             detail: 'a model on your own machine, for VS Code',
           },
         ],
+      },
+    ],
+  },
+  specs: {
+    title: 'Specs',
+    subTitle: 'What stable version {image} ships.',
+    isoNote:
+      'The ISO is {iso}, with some versions older than these. Opening "Update System" takes you to {image}.',
+    groups: [
+      {
+        title: 'Requirements',
+        svg: 'checkCircle',
+        rows: [
+          { label: 'Processor', value: '64-bit AMD or Intel (x86_64)' },
+          { label: 'Boot', value: 'UEFI, with Secure Boot turned off' },
+          {
+            label: 'Graphics',
+            value: 'AMD, Intel, or NVIDIA from GTX 16 and RTX 20',
+          },
+          { label: 'RAM and disk', value: '4 GB and 40 GB, per Fedora' },
+          { label: 'USB drive', value: 'Larger than the ISO ({isoSize})' },
+        ],
+        note: "The 4 GB and 40 GB are the general recommendation of Fedora, our base. We haven't measured a minimum of our own yet, and games ask for more.",
+        link: {
+          name: "Fedora's recommendation",
+          url: 'https://fedoraproject.org/kde/download/',
+        },
+      },
+      {
+        title: 'System',
+        svg: 'frame',
+        rows: [
+          { label: 'Base', value: 'Fedora {fedora}, atomic' },
+          { label: 'Kernel', value: 'Linux {kernel}' },
+          { label: 'Image', value: 'bootc {bootc}, read-only' },
+          { label: 'systemd', value: '{systemd}' },
+          { label: 'Disk', value: 'Btrfs, compressed with zstd' },
+          { label: 'Extra memory', value: 'zram, up to 16 GB' },
+        ],
+      },
+      {
+        title: 'Graphics and games',
+        svg: 'rocket',
+        rows: [
+          { label: 'AMD and Intel', value: 'Mesa {mesa}' },
+          { label: 'NVIDIA', value: 'Driver {nvidia}' },
+          { label: 'gamescope', value: '{gamescope}' },
+          { label: 'MangoHud', value: '{mangohud}' },
+          { label: 'HHD', value: '{hhd}' },
+        ],
+      },
+      {
+        title: 'Desktop',
+        svg: 'dashboard',
+        rows: [
+          { label: 'KDE Plasma', value: '{plasma}, on Wayland' },
+          { label: 'Qt', value: '{qt}' },
+          { label: 'KDE Frameworks', value: '{frameworks}' },
+          { label: 'Sound', value: 'PipeWire {pipewire}' },
+          { label: 'Firefox', value: '{firefox}' },
+        ],
+      },
+      {
+        title: 'Development',
+        svg: 'tools',
+        rows: [
+          { label: 'GCC', value: '{gcc}' },
+          { label: 'Python', value: '{python}' },
+          { label: 'Node.js', value: '{node}' },
+          { label: '.NET SDK', value: '{dotnet}' },
+          { label: 'Podman', value: '{podman}' },
+          { label: 'Git', value: '{git}' },
+        ],
+      },
+      {
+        title: 'Handhelds',
+        svg: 'puzzle',
+        rows: [
+          { label: 'Lenovo', value: 'Legion Go, Go S and Go 2' },
+          { label: 'ASUS', value: 'ROG Ally and Xbox Ally' },
+          { label: 'OneXPlayer', value: 'F1, X1, G1, 2 and Mini' },
+          { label: 'GPD', value: 'Win 4, Win Mini and Win Max 2' },
+          { label: 'MSI', value: 'Claw' },
+          { label: 'AYANEO', value: '3, 2, Air, Kun, Slide and more' },
+        ],
+        note: "These are the devices HHD, the controller software, handles. We haven't tried them all, and some lack the gyro, the lights or power control.",
+        link: {
+          name: 'Full list from HHD',
+          url: 'https://github.com/hhd-dev/hhd#readme',
+        },
       },
     ],
   },
@@ -229,7 +337,7 @@ const en: Translations = {
       {
         question: 'Do I need another version for NVIDIA?',
         answer:
-          "No. It's a single image and the NVIDIA driver is already included.",
+          "No. It's a single image and the NVIDIA driver is already included. It covers GTX 16, RTX 20 and newer cards. NVIDIA left GTX 10 and older cards out of this driver.",
       },
       {
         question: 'What is the video memory setting?',

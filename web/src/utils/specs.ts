@@ -60,13 +60,10 @@ const readStable = async (): Promise<typeof fallback> => {
   const { token } = await fetchJson(
     `${REGISTRY}/token?scope=repository:${IMAGE}:pull`
   );
-  const manifest = await fetchJson(
-    `${REGISTRY}/v2/${IMAGE}/manifests/stable`,
-    {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.oci.image.manifest.v1+json',
-    }
-  );
+  const manifest = await fetchJson(`${REGISTRY}/v2/${IMAGE}/manifests/stable`, {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.oci.image.manifest.v1+json',
+  });
   const { packages } = JSON.parse(
     manifest.annotations['org.anatase.ludos.info']
   );

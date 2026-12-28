@@ -38,7 +38,7 @@ jobs:
           submodules: recursive
 
       - name: Install ludos
-        run: ./ludos/prepare.sh images
+        run: scripts/retry.sh 3 ./ludos/prepare.sh images
 
       - name: Free disk space
         run: |
@@ -74,8 +74,8 @@ jobs:
       - name: Pre-seed OCI-sourced cards
         run: |
           set -euo pipefail
-          podman pull ghcr.io/anatase-org/kernel:f45-x86_64
-          podman pull ghcr.io/anatase-org/sb-efi:f45-x86_64
+          scripts/retry.sh 3 podman pull ghcr.io/anatase-org/kernel:f45-x86_64
+          scripts/retry.sh 3 podman pull ghcr.io/anatase-org/sb-efi:f45-x86_64
           podman tag ghcr.io/anatase-org/kernel:f45-x86_64 localhost/kernel:f45-x86_64
           podman tag ghcr.io/anatase-org/sb-efi:f45-x86_64 localhost/sb-efi:f45-x86_64
 
@@ -99,8 +99,12 @@ jobs:
           cmp <(openssl pkey -in "${keys}/secure-boot.key" -pubout) \
             <(openssl x509 -in "${keys}/yaguarete-mok-ca.crt" -noout -pubkey)
 
+      # Hours of downloads from many sites: one that answers 503, or refuses a
+      # connection, ends ludos. Running it again goes on from there, because
+      # the cards it finished are images on this runner and the steps of the
+      # final image are cached layers.
       - name: Build bootc image
-        run: venv/bin/ludos bootc create --force --version "$(date -u +%Y%m%d)" YaguareteOS.yml
+        run: scripts/retry.sh 3 venv/bin/ludos bootc create --force --version "$(date -u +%Y%m%d)" YaguareteOS.yml
 
       - name: Remove the Secure Boot key
         if: always()
@@ -140,10 +144,16 @@ jobs:
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io \
-            --username "${{ github.actor }}" --password-stdin
+          # Not one try for hours of work.
+          login() {
+            printf '%s' "${GHCR_TOKEN}" |
+              podman login ghcr.io --username "${GITHUB_ACTOR}" --password-stdin
+          }
+          export -f login
+          scripts/retry.sh 5 bash -c login
           oci_dir=$(find ./cache/oci -mindepth 1 -maxdepth 1 -type d | head -1)
           if [[ -z "$oci_dir" ]]; then
             echo "Could not find the rechunked OCI export under ./cache/oci" >&2
@@ -164,7 +174,7 @@ jobs:
               use-sigstore-attachments: true
           EOF
 
-          buildah unshare skopeo copy \
+          scripts/retry.sh 5 buildah unshare skopeo copy \
             --registries.d "${registries_d}" \
             --sign-by-sigstore-private-key "${cosign_key}" \
             --sign-passphrase-file "${cosign_pass}" \

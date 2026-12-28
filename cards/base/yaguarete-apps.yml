@@ -70,21 +70,30 @@ postprocess: |
   install -Dm0644 /files/yaguarete-apps-files/shell/p10k.zsh /usr/share/yaguarete/shell/p10k.zsh
   install -Dm0644 /files/yaguarete-apps-files/shell/zshrc /usr/share/yaguarete/shell/zshrc
 
+  # One dropped connection must not fail a build of hours: retry for up to 15
+  # minutes. A transfer is only cut after 60 s without a single byte.
+  fetch() {
+      curl -fsSL --connect-timeout 60 --speed-limit 1 --speed-time 60 \
+          --retry 10 --retry-all-errors --retry-max-time 900 "$@"
+  }
+
   # FiraCode Nerd Font (ligatures for kitty, Nerd Font glyphs for
   # Powerlevel10k): latest release, checked against GitHub's asset digest.
   firacode_tmp="/tmp/FiraCode.tar.xz"
   firacode_dest="/usr/share/fonts/firacode-nerd-fonts"
-  firacode_asset="$(curl -fsSL https://api.github.com/repos/ryanoasis/nerd-fonts/releases/latest |
-      jq -er '.assets[] | select(.name == "FiraCode.tar.xz")
+  fetch -o "${firacode_tmp}.json" \
+      https://api.github.com/repos/ryanoasis/nerd-fonts/releases/latest
+  firacode_asset="$(jq -er '.assets[] | select(.name == "FiraCode.tar.xz")
               | select(.digest | startswith("sha256:"))
-              | "\(.browser_download_url) \(.digest | ltrimstr("sha256:"))"')"
+              | "\(.browser_download_url) \(.digest | ltrimstr("sha256:"))"' \
+      "${firacode_tmp}.json")"
 
-  curl -fsSL "${firacode_asset% *}" -o "$firacode_tmp"
+  fetch -o "$firacode_tmp" "${firacode_asset% *}"
   echo "${firacode_asset#* }  ${firacode_tmp}" | sha256sum --check --strict
 
   mkdir -p "$firacode_dest"
   tar -xJf "$firacode_tmp" -C "$firacode_dest" --no-same-owner
-  rm -f "$firacode_tmp" "${firacode_dest}/README.md"
+  rm -f "$firacode_tmp" "${firacode_tmp}.json" "${firacode_dest}/README.md"
   chmod 0644 "${firacode_dest}"/*
 
   install -Dm0644 /files/yaguarete-apps-files/09-yaguarete-firacode-dir.conf \

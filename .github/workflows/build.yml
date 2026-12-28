@@ -99,8 +99,21 @@ jobs:
           cmp <(openssl pkey -in "${keys}/secure-boot.key" -pubout) \
             <(openssl x509 -in "${keys}/yaguarete-mok-ca.crt" -noout -pubkey)
 
+      # Hours of downloads from many sites: one that answers 503, or refuses a
+      # connection, ends ludos. Running it again goes on from there, because
+      # the cards it finished are images on this runner and the steps of the
+      # final image are cached layers.
       - name: Build bootc image
-        run: venv/bin/ludos bootc create --force --version "$(date -u +%Y%m%d)" YaguareteOS.yml
+        run: |
+          version=$(date -u +%Y%m%d)
+          for attempt in 1 2 3; do
+            if venv/bin/ludos bootc create --force --version "$version" YaguareteOS.yml; then
+              exit 0
+            fi
+            echo "::warning::build attempt $attempt of 3 failed"
+            [ "$attempt" -eq 3 ] || sleep 60
+          done
+          exit 1
 
       - name: Remove the Secure Boot key
         if: always()

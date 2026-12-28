@@ -4,8 +4,8 @@
 # Plasma wallpaper plugin. Every account already gets it, on its latest release, from the user
 # service yaguarete-user-apps.service; these recipes are for doing it by hand.
 #
-# It used to be called Shadertoy Wallpapers: the old recipe names still work, and its files keep
-# that name.
+# It used to be called Shadertoy Wallpapers: the old recipe names still work, and a copy with the
+# old file name is renamed.
 #
 # Override knobs:
 #   YAGUARETE_APPS_DIR  where a new install goes (default ~/Applications)

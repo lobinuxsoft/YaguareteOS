@@ -15,7 +15,7 @@ packages:
   - binutils
   - git
   # Ñandutí (shadertoy-wallpapers): qsb compiles the shaders, Qt Multimedia plays the ones with video,
-  # minisign checks the AppImage's signature on install.
+  # minisign checks the downloads of our own signed apps.
   - qt6-qtshadertools
   - qt6-qtmultimedia
   - minisign
@@ -32,8 +32,9 @@ files:
   - yaguarete-apps-files/just/antigravity-cli.just
   - yaguarete-apps-files/just/local-ai.just
   - yaguarete-apps-files/just/nanduti.just
-  - yaguarete-apps-files/shadertoy-wallpapers-install
-  - yaguarete-apps-files/yaguarete-shadertoy-wallpapers.service
+  - yaguarete-apps-files/just/capydeploy.just
+  - yaguarete-apps-files/yaguarete-user-apps
+  - yaguarete-apps-files/yaguarete-user-apps.service
   - yaguarete-apps-files/just/shell.just
   - yaguarete-apps-files/shell/kitty.conf
   - yaguarete-apps-files/shell/p10k.zsh
@@ -51,17 +52,18 @@ postprocess: |
       install -Dm0644 "$f" "/usr/share/yaguarete/just/$(basename "$f")"
   done
 
-  # Ñandutí (shadertoy-wallpapers): installed once per account at login, as an AppImage that then
-  # updates itself, independent of the image (unlike the tools baked into /etc/skel below).
-  install -Dm0755 /files/yaguarete-apps-files/shadertoy-wallpapers-install \
-      /usr/libexec/yaguarete/shadertoy-wallpapers-install
-  bash -n /usr/libexec/yaguarete/shadertoy-wallpapers-install
-  install -Dm0644 /files/yaguarete-apps-files/yaguarete-shadertoy-wallpapers.service \
-      /usr/lib/systemd/user/yaguarete-shadertoy-wallpapers.service
+  # Our own apps (Ñandutí, Yryvu, Tatu, CapyDeploy Hub): AppImages in each user's home, installed
+  # and kept on their latest release at login. Not baked into /etc/skel, which only reaches new accounts and stays on
+  # whatever release was out when the image was built.
+  install -Dm0755 /files/yaguarete-apps-files/yaguarete-user-apps \
+      /usr/libexec/yaguarete/yaguarete-user-apps
+  bash -n /usr/libexec/yaguarete/yaguarete-user-apps
+  install -Dm0644 /files/yaguarete-apps-files/yaguarete-user-apps.service \
+      /usr/lib/systemd/user/yaguarete-user-apps.service
   install -dm0755 /usr/lib/systemd/user-preset
-  echo "enable yaguarete-shadertoy-wallpapers.service" \
-      > /usr/lib/systemd/user-preset/80-yaguarete-shadertoy-wallpapers.preset
-  systemctl --user --global preset yaguarete-shadertoy-wallpapers.service
+  echo "enable yaguarete-user-apps.service" \
+      > /usr/lib/systemd/user-preset/80-yaguarete-user-apps.preset
+  systemctl --user --global preset yaguarete-user-apps.service
 
   install -dm0755 /usr/share/yaguarete/shell
   install -Dm0644 /files/yaguarete-apps-files/shell/kitty.conf /usr/share/yaguarete/shell/kitty.conf
@@ -91,7 +93,7 @@ postprocess: |
       /etc/fonts/conf.d/09-yaguarete-firacode-dir.conf
   fc-cache -f
 
-  # Bake the AppImage/curl-based tools into /etc/skel so every account
+  # Bake the remaining curl-based tools into /etc/skel so every account
   # created from this image has them from the start, matching Anatase's
   # own pre-installed apps. /etc ships in the image; $HOME and /opt do
   # not (bootc discards /var and its /var/roothome-backed /root at
@@ -123,7 +125,6 @@ postprocess: |
       XDG_DATA_HOME=/etc/skel/.local/share
       XDG_CONFIG_HOME=/etc/skel/.config
       XDG_BIN_HOME=/etc/skel/.local/bin
-      YAGUARETE_APPS_DIR=/etc/skel/Applications
       YAGUARETE_OPT_DIR=/usr/lib/yaguarete-opt
       YAGUARETE_BIN_DIR=/usr/bin
   )
@@ -142,31 +143,15 @@ postprocess: |
   chown -R yaguarete-skel-build:yaguarete-skel-build /etc/skel
   setpriv --reuid=yaguarete-skel-build --regid=yaguarete-skel-build --init-groups -- \
       "${yg_skel_env[@]}" PATH=/usr/bin:/usr/sbin bash -c '
-          for r in install-yryvu install-tatu install-claude-code install-antigravity-cli; do
+          for r in install-claude-code install-antigravity-cli; do
               yes | just --justfile /usr/share/yaguarete/Justfile "$r" || true
           done
       '
   userdel yaguarete-skel-build
   rm -rf /tmp/build-sudo-shim
 
-  # These recipes resolve $YG_APPS_DIR (= $HOME/Applications) at bake time
-  # and write that literal path into the .desktop's Exec= line -- correct
-  # for a real per-user run, wrong here since useradd copies skel files
-  # verbatim into the new account's home without rewriting their content.
-  # Defer $HOME resolution to actual launch time instead.
-  for desktop in /etc/skel/.local/share/applications/*.desktop; do
-      [ -f "$desktop" ] || continue
-      appimage=$(grep -o '/etc/skel/Applications/[^ "]*' "$desktop" | head -1) || true
-      [ -n "$appimage" ] || continue
-      rel="${appimage#/etc/skel/Applications/}"
-      # Keep the recipe's flags (Tatu needs --run or its AppRun offers to move
-      # the AppImage out of ~/Applications and adds a second, icon-less entry).
-      flags=$(sed -n 's|^Exec=[^ ]* *||p' "$desktop" | sed 's| *%[fFuU]$||')
-      sed -i "s|^Exec=.*|Exec=sh -c 'exec \"\$HOME/Applications/${rel}\" ${flags} \"\$@\"' sh %f|" "$desktop"
-  done
-
-  # Same class of bug, different shape: Claude Code's own installer
-  # symlinks its launcher with an absolute /etc/skel/... target (e.g.
+  # useradd copies skel files verbatim into the new account's home, and
+  # Claude Code's own installer symlinks its launcher with an absolute /etc/skel/... target (e.g.
   # ~/.local/bin/claude -> /etc/skel/.local/share/claude/versions/X.Y.Z),
   # which is just as wrong once copied into a real home. Any symlink
   # under skel pointing back into skel itself gets the same treatment,

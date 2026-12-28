@@ -1,0 +1,439 @@
+#!/usr/bin/bash
+# YaguareteOS — keeps our own apps (Ñandutí, Yryvu, Tatu and CapyDeploy Hub) installed for the
+# current user, each on its latest GitHub release and visible in the menu. They are AppImages in the
+# user's home.
+#
+#   yaguarete-user-apps auto            what the user service runs at every login
+#   yaguarete-user-apps install <app>   install <app>, or replace it with its latest release
+#   yaguarete-user-apps remove <app>    remove <app>; `auto` does not bring it back
+#
+# <app> is nanduti, yryvu, tatu, capydeploy-hub or capydeploy-agent. At login, for each app:
+#   - An account without it gets the latest release in ~/Applications, with its menu entry.
+#   - An account that already has it, there or wherever its menu entry points, keeps that one copy:
+#     it is replaced in place when a newer release is out, unless the file is newer than that
+#     release (a build of the user's own). No second copy is ever added.
+#   - An app the user removed, with the recipe or by deleting the file, stays removed.
+#   - CapyDeploy Agent is only for accounts that ask for it: it is updated, never added.
+#
+# Every download is checked the way the app's own updater does it: against its signing key, or, for
+# CapyDeploy, whose releases are not signed, against the SHA-256 GitHub gives for the file.
+#
+# Exit codes: 0 done or nothing to do, 75 no network (the service retries),
+# 2 a release or its signature is wrong (no retry until the next login).
+set -euo pipefail
+source "${YAGUARETE_HELPERS:-/usr/libexec/yaguarete/app-helpers.sh}"
+
+APPS=(nanduti yryvu tatu capydeploy-hub capydeploy-agent)
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yaguarete"
+
+# Sets what is particular to one app:
+#   NAME, REPO   for messages and downloads
+#   APP_ID       the id its windows announce; its menu entry must be called that, or KDE shows a
+#                generic icon
+#   BIN          where a new install goes
+#   FILES        what a copy's file may be called (lower case, extended regex)
+#   ASSET        the AppImage's name in a release (regex), and SIG what its signature adds to it,
+#                empty if the releases are not signed
+#   SIGNED_AS    what the signature's trusted comment must say: {tag} and {asset} are filled in.
+#                It names the file, so an older signed release can't stand in for a newer one
+#   ARGS         arguments for the menu entry
+#   PUBKEY       the updater's public key, from the app's repository
+#   OLD_NAME     a menu name the app no longer uses
+#   MARKER       the record that this account already got the app
+#   ON_REQUEST   true if `auto` must not add it to an account that lacks it
+load_app() {
+    OLD_NAME=""
+    ARGS=""
+    SIG=""
+    SIGNED_AS=""
+    PUBKEY=""
+    ON_REQUEST=false
+    MARKER="$STATE_DIR/$1-installed"
+    case "$1" in
+        nanduti)
+            # It used to be called Shadertoy Wallpapers. Its app id, key and files keep that name,
+            # and so must the paths here, or accounts that have it would end up with two.
+            NAME="Ñandutí"
+            OLD_NAME="Shadertoy Wallpapers"
+            REPO="lobinuxsoft/nanduti"
+            APP_ID="shadertoy-wallpapers"
+            BIN="$YG_APPS_DIR/ShadertoyWallpapers.AppImage"
+            FILES='(shadertoy-?wallpapers|nanduti).*\.appimage'
+            ASSET='^shadertoy-wallpapers_.+_amd64\.AppImage$'
+            SIG=".sig"
+            SIGNED_AS="file:{asset}"
+            PUBKEY="RWRY40LMR+c4xUwDaZ3oMlvsDx7VZzEq3+xCQjzVTt0py+ZowXAiEB/K"
+            MARKER="$STATE_DIR/shadertoy-wallpapers-installed"
+            ;;
+        yryvu)
+            NAME="Yryvu"
+            REPO="lobinuxsoft/yryvu"
+            APP_ID="yryvu"
+            BIN="$YG_APPS_DIR/Yryvu.AppImage"
+            FILES='yryvu.*\.appimage'
+            ASSET='^Yryvu_.+_amd64\.AppImage$'
+            SIG=".sig"
+            SIGNED_AS="file:{asset}"
+            PUBKEY="RWSVqiV5fmWObbuL/5U+Bva/9M3V3EGwf9h2E6JbThcXM4OR8X4cgr5W"
+            ;;
+        tatu)
+            NAME="Tatu"
+            REPO="lobinuxsoft/tatu"
+            APP_ID="com.lobinux.tatu-tracker"
+            BIN="$YG_APPS_DIR/Tatu.AppImage"
+            FILES='tatu.*\.appimage'
+            ASSET='^Tatu\.AppImage$'
+            SIG=".minisig"
+            SIGNED_AS="tatu {tag} {asset}"
+            # Without it, Tatu offers to move itself out of ~/Applications.
+            ARGS=" --run"
+            PUBKEY="RWQwMGFnQVY4MMWVaWGd22jeJ3lPvbd6HZHrlDTrwrCJYH1eoos1BUfy"
+            ;;
+        capydeploy-hub)
+            NAME="CapyDeploy Hub"
+            REPO="lobinuxsoft/capydeploy"
+            APP_ID="capydeploy-hub"
+            BIN="$YG_APPS_DIR/CapyDeploy_Hub.AppImage"
+            FILES='capydeploy.*hub.*\.appimage'
+            ASSET='^CapyDeploy_Hub\.AppImage$'
+            # Like Tatu, it would offer to move itself.
+            ARGS=" --run"
+            ;;
+        capydeploy-agent)
+            # Opens a port and announces itself on the local network while it runs, so it is the
+            # user's call. It is meant for the handheld that receives the games.
+            NAME="CapyDeploy Agent"
+            REPO="lobinuxsoft/capydeploy"
+            APP_ID="capydeploy-agent"
+            BIN="$YG_APPS_DIR/CapyDeploy_Agent.AppImage"
+            FILES='capydeploy.*agent.*\.appimage'
+            ASSET='^CapyDeploy_Agent\.AppImage$'
+            ARGS=" --run"
+            ON_REQUEST=true
+            ;;
+        *)
+            yg_err "Unknown app: $1 (expected one of: ${APPS[*]})"
+            exit 64
+            ;;
+    esac
+    ENTRY="$YG_DESKTOP_DIR/$APP_ID.desktop"
+}
+
+mark() {
+    mkdir -p "$STATE_DIR"
+    printf '%s\n' "$1" > "$MARKER"
+}
+
+# --- Menu entries -------------------------------------------------------------------------------
+
+# The program a menu entry starts, if it still exists. Understands a plain or quoted path, and an
+# AppImage started through something else (`env X=1 /path/App.AppImage`, or the `sh -c` with
+# "$HOME/Applications/…" that older images left in new accounts).
+entry_program() {
+    local exec program ext='\.[Aa][Pp][Pp][Ii][Mm][Aa][Gg][Ee]'
+    exec=$(sed -n '/^\[Desktop Entry\]/,/^\[Desktop Action/ s/^Exec=//p' "$1")
+    exec="${exec%%$'\n'*}"
+    if [[ "$exec" =~ \"((\$HOME)?/[^\"]*$ext)\" || "$exec" =~ ((\$HOME)?/[^\"\'\ ]*$ext) ]]; then
+        program="${BASH_REMATCH[1]/#\$HOME/$HOME}"
+    elif [[ "$exec" == \"* ]]; then
+        program="${exec#\"}"
+        program="${program%%\"*}"
+    else
+        program="${exec%% *}"
+    fi
+    if [[ "$program" == /* && -f "$program" && -x "$program" ]]; then
+        printf '%s\n' "$program"
+    fi
+}
+
+# Entries the apps write for themselves, hidden from the menu: they give the window its icon or
+# open links, and say nothing about whether the user has the app in the menu.
+is_helper_entry() {
+    [[ "$1" == *-handler.desktop ]] ||
+        grep -qE '^X-(Shadertoy-Wallpapers-Written-By-App|Yryvu-Generated|CapyDeploy-Generated)=true' "$1"
+}
+
+# Whether a program is this app: by its file name, or because the app's own entry starts it.
+is_app_file() {
+    local file
+    file=$(basename "$1")
+    [[ "${file,,}" =~ ^${FILES}$ || "$2" == "$ENTRY" ]]
+}
+
+# Finds the copy this account uses: COPY is its path and COPY_ENTRY its menu entry, both empty if
+# there is none. An entry the user hid still counts as theirs.
+find_copy() {
+    local entry program dir
+    COPY=""
+    COPY_ENTRY=""
+    for entry in "$YG_DESKTOP_DIR"/*.desktop; do
+        [[ -f "$entry" ]] || continue
+        is_helper_entry "$entry" && continue
+        program=$(entry_program "$entry")
+        [[ -n "$program" ]] && is_app_file "$program" "$entry" || continue
+        if [[ -z "$COPY" || "$program" -ef "$BIN" ]]; then
+            COPY="$program"
+            COPY_ENTRY="$entry"
+        fi
+    done
+    [[ -z "$COPY" ]] || return 0
+    if [[ -f "$BIN" ]]; then
+        COPY="$BIN"
+        return 0
+    fi
+    # Not in the menu, but in one of the places AppImages are kept: the newest one.
+    for dir in "$YG_APPS_DIR" "$HOME/AppImages" "$HOME/.local/bin"; do
+        for program in "$dir"/*; do
+            [[ -f "$program" && -x "$program" ]] && is_app_file "$program" "" || continue
+            if [[ -z "$COPY" || "$program" -nt "$COPY" ]]; then
+                COPY="$program"
+            fi
+        done
+    done
+}
+
+# Puts the copy in the menu, with the entry and icons its AppImage brings.
+add_entry() {
+    local root icon size part
+    WORK=$(mktemp -d "$(dirname "$COPY")/.yaguarete-app.XXXXXX")
+    # Only the entry and the icons, not the whole app. The entry at the top can be a link to the one
+    # in usr/share, and a pattern's * does not cross folders.
+    for part in "$APP_ID.desktop" "usr/share/applications/$APP_ID.desktop" \
+        "usr/share/icons/hicolor/*/apps/$APP_ID.png"; do
+        (cd "$WORK" && "$COPY" --appimage-extract "$part" >/dev/null 2>&1) || true
+    done
+    root="$WORK/squashfs-root"
+    if [[ ! -f "$root/$APP_ID.desktop" ]]; then
+        yg_warn "$COPY has no $APP_ID.desktop; $NAME won't show in the menu."
+        clean_work
+        return 0
+    fi
+    mkdir -p "$YG_DESKTOP_DIR"
+    # Written aside and renamed: KDE notices the change, and never reads half an entry.
+    sed "s|^Name=.*|Name=$NAME|; s|^Exec=.*|Exec=\"$COPY\"$ARGS|; s|^Icon=.*|Icon=$APP_ID|" \
+        "$root/$APP_ID.desktop" > "$ENTRY.part"
+    mv -f "$ENTRY.part" "$ENTRY"
+    COPY_ENTRY="$ENTRY"
+    for icon in "$root"/usr/share/icons/hicolor/*/apps/"$APP_ID".png; do
+        size=$(basename "$(dirname "$(dirname "$icon")")")
+        [[ -f "$icon" && "$size" =~ ^[0-9]+x[0-9]+$ ]] || continue
+        install -Dm0644 "$icon" "$YG_ICON_ROOT/$size/apps/$APP_ID.png"
+    done
+    clean_work
+    yg_refresh_desktop_db
+    yg_ok "$NAME is in the menu."
+}
+
+# Makes sure the copy is in the menu, under the app's current name. An entry that is already there
+# keeps everything else, a name the user chose included.
+ensure_entry() {
+    if [[ -z "$COPY_ENTRY" ]]; then
+        add_entry
+    elif [[ -n "$OLD_NAME" ]] && grep -qxF "Name=$OLD_NAME" "$COPY_ENTRY"; then
+        sed "s|^Name=$OLD_NAME\$|Name=$NAME|" "$COPY_ENTRY" > "$COPY_ENTRY.part"
+        mv -f "$COPY_ENTRY.part" "$COPY_ENTRY"
+        yg_refresh_desktop_db
+        yg_ok "$OLD_NAME is now called $NAME in the menu."
+    fi
+}
+
+# --- Releases -----------------------------------------------------------------------------------
+
+WORK=""
+clean_work() {
+    [[ -z "$WORK" ]] || rm -rf "$WORK"
+    WORK=""
+}
+
+# Waits for an answer, not for a whole download: a slow transfer goes on while data arrives, and
+# only 60 s with no answer or no data stops it.
+fetch() { curl -fsSL --retry 3 --connect-timeout 60 --speed-limit 1 --speed-time 60 "$@"; }
+
+# Whether file $1 is the release's AppImage: by the signature already in $WORK or, if the releases
+# are not signed, by $PROOF, its SHA-256.
+is_release() {
+    local verified
+    if [[ -z "$SIG" ]]; then
+        [[ "sha256:$(sha256sum "$1" | cut -d' ' -f1)" == "$PROOF" ]]
+        return
+    fi
+    verified=$(minisign -V -P "$PUBKEY" -m "$1" -x "$WORK/app.minisig" 2>&1) || return 1
+    grep -qF "$SIGNED" <<<"$verified"
+}
+
+# Brings the file $1 to the latest release, creating it if needed. With $2 = auto, a file changed
+# after that release was uploaded is left alone: it is that release, or a build of the user's own.
+update_file() {
+    local target="$1" mode="${2:-}" releases release tag asset url uploaded
+    if ! releases=$(fetch "https://api.github.com/repos/$REPO/releases?per_page=10"); then
+        yg_warn "$NAME: could not reach GitHub; try again later."
+        return 75
+    fi
+    # The newest release that has its AppImage and what proves it: a release is published some
+    # minutes before its files are.
+    release=$(jq -r --arg asset "$ASSET" --arg sig "$SIG" '
+        first(.[] | select((.draft or .prerelease) | not) | . as $r
+              | .assets[] | select(.state == "uploaded" and (.name | test($asset))) | . as $a
+              | (if $sig == "" then ($a.digest // "") | select(startswith("sha256:"))
+                 else $r.assets[] | select(.state == "uploaded" and .name == $a.name + $sig)
+                      | .browser_download_url end)
+              | [$r.tag_name, $a.name, $a.browser_download_url, ., $a.updated_at])
+        | @tsv' <<<"$releases") || release=""
+    if [[ -z "$release" ]]; then
+        yg_err "$NAME: no release has an AppImage that can be checked."
+        return 2
+    fi
+    IFS=$'\t' read -r tag asset url PROOF uploaded <<<"$release"
+
+    if [[ "$mode" == auto && -f "$target" ]] &&
+        (($(stat -c %Y "$target") >= $(date -d "$uploaded" +%s))); then
+        yg_ok "$NAME is up to date ($tag)."
+        return 0
+    fi
+
+    mkdir -p "$(dirname "$target")"
+    WORK=$(mktemp -d "$(dirname "$target")/.yaguarete-app.XXXXXX")
+    SIGNED="${SIGNED_AS//\{tag\}/$tag}"
+    SIGNED="${SIGNED//\{asset\}/$asset}"
+    if [[ -n "$SIG" ]]; then
+        if ! fetch -o "$WORK/sig" "$PROOF"; then
+            yg_warn "$NAME: the download did not finish; try again later."
+            return 75
+        fi
+        # Tauri publishes the minisign signature encoded in base64.
+        if [[ "$SIG" == .sig ]]; then
+            base64 -d "$WORK/sig" > "$WORK/app.minisig" || true
+        else
+            mv "$WORK/sig" "$WORK/app.minisig"
+        fi
+    fi
+
+    if [[ -f "$target" ]] && is_release "$target"; then
+        # Its date was off, not its contents.
+        touch "$target"
+        yg_ok "$NAME is up to date ($tag)."
+        clean_work
+        return 0
+    fi
+
+    yg_info "$NAME: downloading $tag"
+    local rc=0
+    fetch -o "$WORK/app.AppImage" "$url" || rc=$?
+    if ((rc == 23)); then
+        yg_err "$NAME: no room to download it in $(dirname "$target")."
+        return 2
+    elif ((rc != 0)); then
+        yg_warn "$NAME: the download did not finish; try again later."
+        return 75
+    fi
+    if ! is_release "$WORK/app.AppImage"; then
+        yg_err "$NAME: $asset is not the file its release says; nothing was changed."
+        return 2
+    fi
+    chmod 0755 "$WORK/app.AppImage"
+    # A running copy goes on with the old file until it is closed.
+    mv -f "$WORK/app.AppImage" "$target"
+    clean_work
+    yg_ok "$NAME $tag is at $target."
+}
+
+# --- Commands -----------------------------------------------------------------------------------
+
+auto_app() {
+    load_app "$1"
+    find_copy
+    if [[ -n "$COPY" ]]; then
+        if [[ "${COPY,,}" == *.appimage ]]; then
+            # The menu first: it needs no network.
+            ensure_entry
+            update_file "$COPY" auto
+            ensure_entry
+        fi
+        [[ -e "$MARKER" ]] || mark found
+    elif [[ -e "$MARKER" ]]; then
+        yg_info "$NAME was removed by the user; leaving it that way."
+    elif ! $ON_REQUEST; then
+        update_file "$BIN" auto
+        COPY="$BIN"
+        ensure_entry
+        mark installed
+    fi
+}
+
+install_app() {
+    load_app "$1"
+    find_copy
+    if [[ -n "$COPY" && "${COPY,,}" != *.appimage ]]; then
+        yg_err "$COPY_ENTRY already starts $NAME from $COPY, which is not an AppImage."
+        yg_err "Remove that menu entry first."
+        return 1
+    fi
+    COPY="${COPY:-$BIN}"
+    update_file "$COPY"
+    ensure_entry
+    mark installed
+}
+
+remove_app() {
+    local entry program
+    load_app "$1"
+    find_copy
+    if [[ "${COPY,,}" == *.appimage ]]; then
+        yg_warn "About to remove $NAME: $COPY, its menu entry and its icon."
+    else
+        yg_warn "No $NAME AppImage found; only its record will be updated."
+        COPY=""
+    fi
+    yg_warn "Your settings and data are kept."
+    yg_confirm "Continue?" || { yg_info "Aborted."; return 0; }
+
+    if [[ -n "$COPY" ]]; then
+        for entry in "$YG_DESKTOP_DIR"/*.desktop; do
+            [[ -f "$entry" ]] || continue
+            program=$(entry_program "$entry")
+            [[ -n "$program" && "$program" -ef "$COPY" ]] && rm -f "$entry"
+        done
+        rm -f "$COPY"
+        yg_remove_icon "$APP_ID"
+        yg_refresh_desktop_db
+    fi
+    mark removed
+    yg_ok "$NAME removed. Install it again with: ujust install-$1"
+}
+
+trap clean_work EXIT
+mkdir -p "$STATE_DIR"
+# One at a time: a recipe run by hand can meet the login service.
+exec 9> "$STATE_DIR/user-apps.lock"
+flock -n 9 || { yg_info "Waiting for the other install to finish"; flock 9; }
+# What an interrupted run may have left.
+rm -rf "${YG_APPS_DIR:?}"/.yaguarete-app.* "${HOME:?}"/{AppImages,.local/bin}/.yaguarete-app.*
+
+case "${1:-}" in
+    auto)
+        worst=0
+        for app in "${APPS[@]}"; do
+            # Each app on its own: one that fails does not stop the others. Not in a condition,
+            # where bash would ignore the failures inside.
+            set +e
+            (
+                set -e
+                trap clean_work EXIT
+                auto_app "$app"
+            )
+            rc=$?
+            set -e
+            # Without network, retrying helps; that wins over the failures it doesn't help with.
+            if ((rc == 75 || (rc != 0 && worst == 0))); then
+                worst=$((rc == 75 ? 75 : 2))
+            fi
+        done
+        exit "$worst"
+        ;;
+    install) install_app "${2:-}" ;;
+    remove) remove_app "${2:-}" ;;
+    *)
+        yg_err "Usage: yaguarete-user-apps auto | install <app> | remove <app>"
+        exit 64
+        ;;
+esac

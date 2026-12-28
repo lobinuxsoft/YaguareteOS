@@ -19,11 +19,18 @@ build-deps:
 postprocess: |-
   set -eux
 
+  # One dropped connection must not fail a build of hours: retry for up to 15
+  # minutes. A transfer is only cut after 60 s without a single byte.
+  fetch() {
+      curl -fsSL --connect-timeout 60 --speed-limit 1 --speed-time 60 \
+          --retry 10 --retry-all-errors --retry-max-time 900 "$@"
+  }
+
   # npm's `latest` tag, checked against the registry's sha512 integrity.
-  curl -fsSL -o /tmp/qwen-code.json https://registry.npmjs.org/@qwen-code/qwen-code/latest
+  fetch -o /tmp/qwen-code.json https://registry.npmjs.org/@qwen-code/qwen-code/latest
   qwen_tarball="$(node -e 'const d=require("/tmp/qwen-code.json").dist;
       if (!d.integrity.startsWith("sha512-")) process.exit(1); console.log(d.tarball)')"
-  curl -fsSL -o /tmp/qwen-code.tgz "$qwen_tarball"
+  fetch -o /tmp/qwen-code.tgz "$qwen_tarball"
   node -e 'const fs=require("fs"), c=require("crypto");
       const want=require("/tmp/qwen-code.json").dist.integrity;
       const got="sha512-"+c.createHash("sha512").update(fs.readFileSync("/tmp/qwen-code.tgz")).digest("base64");

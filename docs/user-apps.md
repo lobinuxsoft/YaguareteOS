@@ -66,13 +66,15 @@ login, a copy with the old name is renamed, and the menu, autostart and desktop 
 it follow. If the app is open, that waits for a later login, because its updater writes to the file
 it was started from. Copies the user keeps elsewhere, or under another name, are not touched.
 
-Its app id, data folder, signing key, menu entry file and record here keep `shadertoy-wallpapers`.
+Up to 0.6.0 its app id, and with it the menu entry, was `shadertoy-wallpapers`; later it is
+`Nanduti`. An account that has `shadertoy-wallpapers.desktop` keeps it, whatever the version: the app
+goes on using that id there, and what the user pinned to the panel depends on it. Without one, the
+entry takes the id of the AppImage the account has. The signing key and the record here are the
+same as before.
 
-A release may have the AppImage under the old name (`shadertoy-wallpapers_<version>_amd64.AppImage`),
-the new one, or both. Images up to the one built from f654b6f only know the old name, so while they
-are in use each release needs:
+Releases after 0.6.0 have two AppImages, each signed under its own name:
 
-- the AppImage under the old name too, signed under that name: the signature says which file it is
-  for, so a copy of the new file's signature is refused;
-- `shadertoy-wallpapers.desktop` and its icon inside the AppImage, which is where a new account's
-  menu entry comes from. This image needs them as well.
+- `Nanduti_<version>_amd64.AppImage`, the one this image takes;
+- `shadertoy-wallpapers_<version>_amd64.AppImage`, another build with the old entry and icon inside,
+  for the images up to the one built from f654b6f, which only know that name. This image takes it
+  only from a release without the first.

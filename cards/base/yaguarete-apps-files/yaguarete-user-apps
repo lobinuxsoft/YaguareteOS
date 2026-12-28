@@ -31,11 +31,15 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yaguarete"
 #   NAME, REPO   for messages and downloads
 #   APP_ID       the id its windows announce; its menu entry must be called that, or KDE shows a
 #                generic icon
+#   ICON         its icon's name in the AppImage, if that is not the id
+#   OLD_ID       the id, and the icon's name, it had before. An account with a menu entry by that id
+#                keeps it: the app goes on using it there, and so does what the user pinned
 #   BIN          where a new install goes
 #   OLD_BIN      where older images put it; a copy there moves to BIN
 #   FILES        what a copy's file may be called (lower case, extended regex)
 #   ASSET        the AppImage's name in a release (regex), and SIG what its signature adds to it,
 #                empty if the releases are not signed
+#   OLD_ASSET    another name to accept, in releases that lack the first
 #   SIGNED_AS    what the signature's trusted comment must say: {tag} and {asset} are filled in.
 #                It names the file, so an older signed release can't stand in for a newer one
 #   ARGS         arguments for the menu entry
@@ -46,6 +50,9 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yaguarete"
 load_app() {
     OLD_NAME=""
     OLD_BIN=""
+    OLD_ID=""
+    OLD_ASSET=""
+    ICON=""
     ARGS=""
     SIG=""
     SIGNED_AS=""
@@ -54,16 +61,19 @@ load_app() {
     MARKER="$STATE_DIR/$1-installed"
     case "$1" in
         nanduti)
-            # It used to be called Shadertoy Wallpapers. Its app id, data folder, key and record keep
-            # that name. Its AppImage no longer does, and a release may have it under either name.
+            # It used to be called Shadertoy Wallpapers, and up to 0.6.0 its files still were. Later
+            # releases have it under both names: two builds, the old one for older images.
             NAME="Ñandutí"
             OLD_NAME="Shadertoy Wallpapers"
             REPO="lobinuxsoft/nanduti"
-            APP_ID="shadertoy-wallpapers"
+            APP_ID="Nanduti"
+            ICON="nanduti"
+            OLD_ID="shadertoy-wallpapers"
             BIN="$YG_APPS_DIR/Nanduti.AppImage"
             OLD_BIN="$YG_APPS_DIR/ShadertoyWallpapers.AppImage"
             FILES='(shadertoy-?wallpapers|nanduti).*\.appimage'
-            ASSET='^(shadertoy-wallpapers|[Nn]anduti)([_-].+[_-](amd64|x86_64))?\.AppImage$'
+            ASSET='^Nanduti_.+_amd64\.AppImage$'
+            OLD_ASSET='^shadertoy-wallpapers_.+_amd64\.AppImage$'
             SIG=".sig"
             SIGNED_AS="file:{asset}"
             PUBKEY="RWRY40LMR+c4xUwDaZ3oMlvsDx7VZzEq3+xCQjzVTt0py+ZowXAiEB/K"
@@ -120,7 +130,7 @@ load_app() {
             exit 64
             ;;
     esac
-    ENTRY="$YG_DESKTOP_DIR/$APP_ID.desktop"
+    ICON="${ICON:-$APP_ID}"
 }
 
 mark() {
@@ -161,7 +171,8 @@ is_helper_entry() {
 is_app_file() {
     local file
     file=$(basename "$1")
-    [[ "${file,,}" =~ ^${FILES}$ || "$2" == "$ENTRY" ]]
+    [[ "${file,,}" =~ ^${FILES}$ || "$2" == "$YG_DESKTOP_DIR/$APP_ID.desktop" ||
+        (-n "$OLD_ID" && "$2" == "$YG_DESKTOP_DIR/$OLD_ID.desktop") ]]
 }
 
 # Finds the copy this account uses: COPY is its path and COPY_ENTRY its menu entry, both empty if
@@ -241,32 +252,47 @@ rename_copy() {
     yg_ok "$NAME is now at $BIN."
 }
 
+# Takes what matches $1 out of the copy's AppImage, into $WORK/squashfs-root.
+extract() {
+    (cd "$WORK" && "$COPY" --appimage-extract "$1" >/dev/null 2>&1) || true
+}
+
 # Puts the copy in the menu, with the entry and icons its AppImage brings.
 add_entry() {
-    local root icon size part
+    local root source name id entry icon size
     WORK=$(mktemp -d "$(dirname "$COPY")/.yaguarete-app.XXXXXX")
+    root="$WORK/squashfs-root"
     # Only the entry and the icons, not the whole app. The entry at the top can be a link to the one
     # in usr/share, and a pattern's * does not cross folders.
-    for part in "$APP_ID.desktop" "usr/share/applications/$APP_ID.desktop" \
-        "usr/share/icons/hicolor/*/apps/$APP_ID.png"; do
-        (cd "$WORK" && "$COPY" --appimage-extract "$part" >/dev/null 2>&1) || true
+    for source in "$APP_ID" ${OLD_ID:+"$OLD_ID"}; do
+        extract "$source.desktop"
+        extract "usr/share/applications/$source.desktop"
+        [[ ! -f "$root/$source.desktop" ]] || break
     done
-    root="$WORK/squashfs-root"
-    if [[ ! -f "$root/$APP_ID.desktop" ]]; then
+    if [[ ! -f "$root/$source.desktop" ]]; then
         yg_warn "$COPY has no $APP_ID.desktop; $NAME won't show in the menu."
         clean_work
         return 0
     fi
+    name="$ICON"
+    [[ "$source" == "$APP_ID" ]] || name="$source"
+    extract "usr/share/icons/hicolor/*/apps/$name.png"
+    # The id the app goes by here: the old one if there is an entry with it, even a hidden one.
+    id="$source"
+    if [[ -n "$OLD_ID" && -e "$YG_DESKTOP_DIR/$OLD_ID.desktop" ]]; then
+        id="$OLD_ID"
+    fi
+    entry="$YG_DESKTOP_DIR/$id.desktop"
     mkdir -p "$YG_DESKTOP_DIR"
     # Written aside and renamed: KDE notices the change, and never reads half an entry.
-    sed "s|^Name=.*|Name=$NAME|; s|^Exec=.*|Exec=\"$COPY\"$ARGS|; s|^Icon=.*|Icon=$APP_ID|" \
-        "$root/$APP_ID.desktop" > "$ENTRY.part"
-    mv -f "$ENTRY.part" "$ENTRY"
-    COPY_ENTRY="$ENTRY"
-    for icon in "$root"/usr/share/icons/hicolor/*/apps/"$APP_ID".png; do
+    sed "s|^Name=.*|Name=$NAME|; s|^Exec=.*|Exec=\"$COPY\"$ARGS|; s|^Icon=.*|Icon=$name|
+        s|^StartupWMClass=$source\$|StartupWMClass=$id|" "$root/$source.desktop" > "$entry.part"
+    mv -f "$entry.part" "$entry"
+    COPY_ENTRY="$entry"
+    for icon in "$root"/usr/share/icons/hicolor/*/apps/"$name".png; do
         size=$(basename "$(dirname "$(dirname "$icon")")")
         [[ -f "$icon" && "$size" =~ ^[0-9]+x[0-9]+$ ]] || continue
-        install -Dm0644 "$icon" "$YG_ICON_ROOT/$size/apps/$APP_ID.png"
+        install -Dm0644 "$icon" "$YG_ICON_ROOT/$size/apps/$name.png"
     done
     clean_work
     yg_refresh_desktop_db
@@ -320,9 +346,10 @@ update_file() {
     fi
     # The newest release that has its AppImage and what proves it: a release is published some
     # minutes before its files are.
-    release=$(jq -r --arg asset "$ASSET" --arg sig "$SIG" '
+    release=$(jq -r --arg asset "$ASSET" --arg old "$OLD_ASSET" --arg sig "$SIG" '
         first(.[] | select((.draft or .prerelease) | not) | . as $r
-              | .assets[] | select(.state == "uploaded" and (.name | test($asset))) | . as $a
+              | ($asset, $old) as $name | select($name != "")
+              | $r.assets[] | select(.state == "uploaded" and (.name | test($name))) | . as $a
               | (if $sig == "" then ($a.digest // "") | select(startswith("sha256:"))
                  else $r.assets[] | select(.state == "uploaded" and .name == $a.name + $sig)
                       | .browser_download_url end)
@@ -426,7 +453,7 @@ install_app() {
 }
 
 remove_app() {
-    local entry program
+    local entry program name
     load_app "$1"
     find_copy
     if [[ "${COPY,,}" == *.appimage ]]; then
@@ -445,7 +472,9 @@ remove_app() {
             [[ -n "$program" && "$program" -ef "$COPY" ]] && rm -f "$entry"
         done
         rm -f "$COPY"
-        yg_remove_icon "$APP_ID"
+        for name in "$ICON" "$APP_ID" ${OLD_ID:+"$OLD_ID"}; do
+            yg_remove_icon "$name"
+        done
         yg_refresh_desktop_db
     fi
     mark removed

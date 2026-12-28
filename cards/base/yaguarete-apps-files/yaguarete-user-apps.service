@@ -1,0 +1,24 @@
+[Unit]
+Description=Install our own apps (Ñandutí, Yryvu, Tatu) for this user, on their latest release
+Documentation=https://github.com/lobinuxsoft/YaguareteOS/blob/master/docs/user-apps.md
+# Not for the login screen's user and the like.
+ConditionUser=!@system
+# Retry for as long as there is no network.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/yaguarete/yaguarete-user-apps auto
+# 75: no network yet. It is often up a few seconds after login, so the first retry is quick and
+# the next ones space out. 2: a bad release or signature, so wait for the next login rather than
+# downloading it again and again.
+Restart=on-failure
+RestartSec=15s
+RestartSteps=6
+RestartMaxDelaySec=15min
+RestartPreventExitStatus=2 64
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=default.target

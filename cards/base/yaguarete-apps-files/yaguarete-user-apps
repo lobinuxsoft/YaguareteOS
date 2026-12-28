@@ -11,7 +11,8 @@
 #   - An account without it gets the latest release in ~/Applications, with its menu entry.
 #   - An account that already has it, there or wherever its menu entry points, keeps that one copy:
 #     it is replaced in place when a newer release is out, unless the file is newer than that
-#     release (a build of the user's own). No second copy is ever added.
+#     release (a build of the user's own). No second copy is ever added. A copy an older image
+#     installed under the app's old file name is renamed, unless it is open.
 #   - An app the user removed, with the recipe or by deleting the file, stays removed.
 #   - CapyDeploy Agent is only for accounts that ask for it: it is updated, never added.
 #
@@ -31,6 +32,7 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yaguarete"
 #   APP_ID       the id its windows announce; its menu entry must be called that, or KDE shows a
 #                generic icon
 #   BIN          where a new install goes
+#   OLD_BIN      where older images put it; a copy there moves to BIN
 #   FILES        what a copy's file may be called (lower case, extended regex)
 #   ASSET        the AppImage's name in a release (regex), and SIG what its signature adds to it,
 #                empty if the releases are not signed
@@ -43,6 +45,7 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yaguarete"
 #   ON_REQUEST   true if `auto` must not add it to an account that lacks it
 load_app() {
     OLD_NAME=""
+    OLD_BIN=""
     ARGS=""
     SIG=""
     SIGNED_AS=""
@@ -51,15 +54,16 @@ load_app() {
     MARKER="$STATE_DIR/$1-installed"
     case "$1" in
         nanduti)
-            # It used to be called Shadertoy Wallpapers. Its app id, key and files keep that name,
-            # and so must the paths here, or accounts that have it would end up with two.
+            # It used to be called Shadertoy Wallpapers. Its app id, data folder, key and record keep
+            # that name. Its AppImage no longer does, and a release may have it under either name.
             NAME="Ñandutí"
             OLD_NAME="Shadertoy Wallpapers"
             REPO="lobinuxsoft/nanduti"
             APP_ID="shadertoy-wallpapers"
-            BIN="$YG_APPS_DIR/ShadertoyWallpapers.AppImage"
+            BIN="$YG_APPS_DIR/Nanduti.AppImage"
+            OLD_BIN="$YG_APPS_DIR/ShadertoyWallpapers.AppImage"
             FILES='(shadertoy-?wallpapers|nanduti).*\.appimage'
-            ASSET='^shadertoy-wallpapers_.+_amd64\.AppImage$'
+            ASSET='^(shadertoy-wallpapers|[Nn]anduti)([_-].+[_-](amd64|x86_64))?\.AppImage$'
             SIG=".sig"
             SIGNED_AS="file:{asset}"
             PUBKEY="RWRY40LMR+c4xUwDaZ3oMlvsDx7VZzEq3+xCQjzVTt0py+ZowXAiEB/K"
@@ -171,16 +175,19 @@ find_copy() {
         is_helper_entry "$entry" && continue
         program=$(entry_program "$entry")
         [[ -n "$program" ]] && is_app_file "$program" "$entry" || continue
-        if [[ -z "$COPY" || "$program" -ef "$BIN" ]]; then
+        if [[ -z "$COPY" || "$program" -ef "$BIN" ]] ||
+            [[ "$program" -ef "$OLD_BIN" && ! "$COPY" -ef "$BIN" ]]; then
             COPY="$program"
             COPY_ENTRY="$entry"
         fi
     done
     [[ -z "$COPY" ]] || return 0
-    if [[ -f "$BIN" ]]; then
-        COPY="$BIN"
-        return 0
-    fi
+    for program in "$BIN" "$OLD_BIN"; do
+        if [[ -f "$program" ]]; then
+            COPY="$program"
+            return 0
+        fi
+    done
     # Not in the menu, but in one of the places AppImages are kept: the newest one.
     for dir in "$YG_APPS_DIR" "$HOME/AppImages" "$HOME/.local/bin"; do
         for program in "$dir"/*; do
@@ -190,6 +197,48 @@ find_copy() {
             fi
         done
     done
+}
+
+# Whether the AppImage $1 is open. The AppImage runtime gives the app its real path in APPIMAGE.
+is_open() {
+    grep -qszxF -e "APPIMAGE=$1" -e "APPIMAGE=$(readlink -f "$1")" /proc/[0-9]*/environ
+}
+
+# Gives the copy an older image installed the app's current file name, with the entries that start
+# it. Only that copy: one the user keeps elsewhere, or under another name, stays as it is.
+rename_copy() {
+    local dir entry program
+    [[ -n "$OLD_BIN" && -f "$OLD_BIN" && ! -L "$OLD_BIN" && ! -L "$BIN" ]] || return 0
+    # The same file under both names is a move that was interrupted.
+    if [[ -e "$BIN" && ! "$BIN" -ef "$OLD_BIN" ]]; then
+        return 0
+    fi
+    if [[ -L "$COPY" || ! "$COPY" -ef "$OLD_BIN" ]]; then
+        return 0
+    fi
+    # While it is open, its updater and its restart look for the file it was started from.
+    if is_open "$OLD_BIN"; then
+        yg_info "$NAME is open; its file gets its new name at a later login."
+        return 0
+    fi
+    # Both names until the entries are done, so that no entry is ever left without its program.
+    if [[ ! -e "$BIN" ]] && ! ln "$OLD_BIN" "$BIN"; then
+        yg_warn "$NAME: could not rename $OLD_BIN; it goes on under that name."
+        return 0
+    fi
+    dir=$(xdg-user-dir DESKTOP 2>/dev/null) || dir=""
+    for entry in "$YG_DESKTOP_DIR"/*.desktop "$YG_CONFIG_DIR"/autostart/*.desktop \
+        "${dir:-$HOME/Desktop}"/*.desktop; do
+        [[ -f "$entry" ]] || continue
+        program=$(entry_program "$entry")
+        [[ -n "$program" && "$program" -ef "$OLD_BIN" ]] || continue
+        # In the file itself if the entry is a link to it; -i keeps its permissions.
+        sed -i -E "/^(Try)?Exec=/ s|/${OLD_BIN##*/}|/${BIN##*/}|g" "$(readlink -f "$entry")"
+    done
+    rm -f "$OLD_BIN"
+    COPY="$BIN"
+    yg_refresh_desktop_db
+    yg_ok "$NAME is now at $BIN."
 }
 
 # Puts the copy in the menu, with the entry and icons its AppImage brings.
@@ -344,7 +393,8 @@ auto_app() {
     find_copy
     if [[ -n "$COPY" ]]; then
         if [[ "${COPY,,}" == *.appimage ]]; then
-            # The menu first: it needs no network.
+            # The name and the menu first: they need no network.
+            rename_copy
             ensure_entry
             update_file "$COPY" auto
             ensure_entry
@@ -369,6 +419,7 @@ install_app() {
         return 1
     fi
     COPY="${COPY:-$BIN}"
+    rename_copy
     update_file "$COPY"
     ensure_entry
     mark installed

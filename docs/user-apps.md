@@ -60,6 +60,19 @@ and GPG (Yryvu), Steam and Proton (Tatu, CapyDeploy), `qsb` and the Plasma wallp
 
 ## Ñandutí's old name
 
-It used to be called Shadertoy Wallpapers. Its releases, app id and signing key keep
-`shadertoy-wallpapers`, and so do its AppImage, menu entry and record here: accounts that have it
-keep that one copy.
+It used to be called Shadertoy Wallpapers, and its AppImage was
+`~/Applications/ShadertoyWallpapers.AppImage`. It is now `~/Applications/Nanduti.AppImage`: at
+login, a copy with the old name is renamed, and the menu, autostart and desktop entries that start
+it follow. If the app is open, that waits for a later login, because its updater writes to the file
+it was started from. Copies the user keeps elsewhere, or under another name, are not touched.
+
+Its app id, data folder, signing key, menu entry file and record here keep `shadertoy-wallpapers`.
+
+A release may have the AppImage under the old name (`shadertoy-wallpapers_<version>_amd64.AppImage`),
+the new one, or both. Images up to the one built from f654b6f only know the old name, so while they
+are in use each release needs:
+
+- the AppImage under the old name too, signed under that name: the signature says which file it is
+  for, so a copy of the new file's signature is refused;
+- `shadertoy-wallpapers.desktop` and its icon inside the AppImage, which is where a new account's
+  menu entry comes from. This image needs them as well.

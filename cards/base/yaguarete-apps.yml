@@ -15,7 +15,7 @@ packages:
   - binutils
   - git
   # Ñandutí (shadertoy-wallpapers): qsb compiles the shaders, Qt Multimedia plays the ones with video,
-  # minisign checks the signature of our own apps' downloads.
+  # minisign checks the downloads of our own signed apps.
   - qt6-qtshadertools
   - qt6-qtmultimedia
   - minisign
@@ -32,6 +32,7 @@ files:
   - yaguarete-apps-files/just/antigravity-cli.just
   - yaguarete-apps-files/just/local-ai.just
   - yaguarete-apps-files/just/nanduti.just
+  - yaguarete-apps-files/just/capydeploy.just
   - yaguarete-apps-files/yaguarete-user-apps
   - yaguarete-apps-files/yaguarete-user-apps.service
   - yaguarete-apps-files/just/shell.just
@@ -51,8 +52,8 @@ postprocess: |
       install -Dm0644 "$f" "/usr/share/yaguarete/just/$(basename "$f")"
   done
 
-  # Our own apps (Ñandutí, Yryvu, Tatu): AppImages in each user's home, installed and kept on their
-  # latest release at login. Not baked into /etc/skel, which only reaches new accounts and stays on
+  # Our own apps (Ñandutí, Yryvu, Tatu, CapyDeploy Hub): AppImages in each user's home, installed
+  # and kept on their latest release at login. Not baked into /etc/skel, which only reaches new accounts and stays on
   # whatever release was out when the image was built.
   install -Dm0755 /files/yaguarete-apps-files/yaguarete-user-apps \
       /usr/libexec/yaguarete/yaguarete-user-apps

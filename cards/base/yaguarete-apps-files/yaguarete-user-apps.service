@@ -1,5 +1,5 @@
 [Unit]
-Description=Install our own apps (Ñandutí, Yryvu, Tatu) for this user, on their latest release
+Description=Install our own apps (Ñandutí, Yryvu, Tatu, CapyDeploy Hub) for this user, on their latest release
 Documentation=https://github.com/lobinuxsoft/YaguareteOS/blob/master/docs/user-apps.md
 # Not for the login screen's user and the like.
 ConditionUser=!@system

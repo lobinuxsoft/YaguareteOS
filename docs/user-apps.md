@@ -1,18 +1,19 @@
-# Our own apps: Ñandutí, Yryvu and Tatu
+# Our own apps: Ñandutí, Yryvu, Tatu and CapyDeploy
 
 [Ñandutí](https://github.com/lobinuxsoft/nanduti) (animated Plasma wallpapers from Shadertoy
-shaders), [Yryvu](https://github.com/lobinuxsoft/yryvu) (Git client) and
-[Tatu](https://github.com/lobinuxsoft/tatu) (Steam backlog) reach every account as AppImages in its
-home, always on their latest GitHub release. The image holds no version of them: it brings the
+shaders), [Yryvu](https://github.com/lobinuxsoft/yryvu) (Git client),
+[Tatu](https://github.com/lobinuxsoft/tatu) (Steam backlog) and
+[CapyDeploy](https://github.com/lobinuxsoft/capydeploy) Hub (sends games to a handheld) reach every
+account as AppImages in its home, always on their latest GitHub release. The image holds no version of them: it brings the
 service that installs them and what they need from the system.
 
 ## Pieces
 
 | Piece | Where | What |
 |---|---|---|
-| Installer | `yaguarete-apps-files/yaguarete-user-apps` → `/usr/libexec/yaguarete/` | Installs, updates and removes the three apps, and keeps them in the menu. |
+| Installer | `yaguarete-apps-files/yaguarete-user-apps` → `/usr/libexec/yaguarete/` | Installs, updates and removes the apps, and keeps them in the menu. |
 | Login service | `yaguarete-apps-files/yaguarete-user-apps.service` → `/usr/lib/systemd/user/`, enabled by a user preset | Runs `yaguarete-user-apps auto` at every login. |
-| Recipes | `yaguarete-apps-files/just/{nanduti,yryvu,tatu}.just` | `ujust install-<app>`, `update-<app>` and `remove-<app>`. The old `*-shadertoy-wallpapers` names are aliases. |
+| Recipes | `yaguarete-apps-files/just/{nanduti,yryvu,tatu,capydeploy}.just` | `ujust install-<app>`, `update-<app>` and `remove-<app>`, where `<app>` is `nanduti`, `yryvu`, `tatu`, `capydeploy-hub` or `capydeploy-agent`. The old `*-shadertoy-wallpapers` names are aliases. |
 | System packages | `cards/base/yaguarete-apps.yml` | `minisign` (checks the downloads); for Ñandutí, `qt6-qtshadertools` (`qsb`) and `qt6-qtmultimedia`. |
 
 ## What happens at login, for each app
@@ -30,19 +31,32 @@ service that installs them and what they need from the system.
 - **No network yet:** it tries again after 15 seconds, then less and less often, up to every 15
   minutes.
 - **A release whose files are not up yet:** the one before it is used until the next login.
-- **A bad signature:** nothing is changed, and it waits for the next login.
+- **A bad signature or checksum:** nothing is changed, and it waits for the next login.
 
 The record of what each account got is in `~/.local/state/yaguarete/<app>-installed`.
 
-The apps keep their own updater, which offers a new release while they are open. Every download is
-checked against the key that updater uses; the installer has a copy of the three public keys, so if
-an app ever changes its key, change it there too. They come from `plugins.updater.pubkey` in
-`tauri.conf.json` (Ñandutí, Yryvu) and `crates/tatu-updater/minisign.pub` (Tatu).
+## CapyDeploy Agent
+
+It is the handheld's side: it receives the games the Hub sends. While it is open it listens on a
+port, on every network interface, and announces itself on the local network, so no account gets it
+by itself. `ujust install-capydeploy-agent` installs it, and from then on the service keeps it up to
+date like the others. It does not start on its own.
+
+## How downloads are checked
+
+The same way each app's own updater does it, which goes on working while the app is open:
+
+- **Ñandutí, Yryvu and Tatu** are signed. The installer has a copy of their three public keys, so if
+  an app ever changes its key, change it there too. They come from `plugins.updater.pubkey` in
+  `tauri.conf.json` (Ñandutí, Yryvu) and `crates/tatu-updater/minisign.pub` (Tatu).
+- **CapyDeploy** is not signed: the file must match the SHA-256 GitHub publishes for it. That
+  catches a damaged download, but not a release replaced by someone with access to the repository.
 
 ## Why not Flatpak
 
-A Flatpak would replace the apps' own signed updater, and the three work on the system itself: Git,
-SSH and GPG (Yryvu), Steam and Proton (Tatu), `qsb` and the Plasma wallpaper plugin (Ñandutí).
+A Flatpak would replace the apps' own signed updater, and they work on the system itself: Git, SSH
+and GPG (Yryvu), Steam and Proton (Tatu, CapyDeploy), `qsb` and the Plasma wallpaper plugin
+(Ñandutí).
 
 ## Ñandutí's old name
 

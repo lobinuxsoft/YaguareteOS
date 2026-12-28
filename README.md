@@ -64,7 +64,7 @@ It asks for a one-time password. Reboot, choose **Enroll MOK** in the blue scree
 | Desktop | KDE Plasma, Firefox, Dolphin, Discover with Flathub, KDE Connect, Ark, Filelight, Gwenview, KCalc, Kate, Okular |
 | Development | VS Code, GCC, Python, Node.js, .NET 10 SDK, Git and Git LFS, Podman, kitty, zsh, fish, FiraCode Nerd Font |
 | AI assistants | Claude (desktop app and Claude Code), Qwen Code (app and CLI), Antigravity (IDE and CLI), ArtCraft Launcher |
-| Our own | [Yryvu](https://github.com/lobinuxsoft/yryvu) (Git client), [Tatu](https://github.com/lobinuxsoft/tatu) (Steam backlog), and the HHD plugins for video memory, Gamemode display and SSH |
+| Our own | [Ñandutí](https://github.com/lobinuxsoft/nanduti) (shader wallpapers), [Yryvu](https://github.com/lobinuxsoft/yryvu) (Git client), [Tatu](https://github.com/lobinuxsoft/tatu) (Steam backlog), [CapyDeploy](https://github.com/lobinuxsoft/capydeploy) Hub (games to your handheld), and the HHD plugins for video memory, Gamemode display and SSH |
 
 The Flatpak apps are downloaded on the first boots with a network connection. More tools are one `ujust` recipe away; run `ujust --list` to see them all:
 

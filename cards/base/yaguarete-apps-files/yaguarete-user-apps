@@ -1,26 +1,29 @@
 #!/usr/bin/bash
-# YaguareteOS — keeps our own apps (Ñandutí, Yryvu and Tatu) installed for the current user, each
-# on its latest GitHub release and visible in the menu. They are AppImages in the user's home.
+# YaguareteOS — keeps our own apps (Ñandutí, Yryvu, Tatu and CapyDeploy Hub) installed for the
+# current user, each on its latest GitHub release and visible in the menu. They are AppImages in the
+# user's home.
 #
 #   yaguarete-user-apps auto            what the user service runs at every login
 #   yaguarete-user-apps install <app>   install <app>, or replace it with its latest release
 #   yaguarete-user-apps remove <app>    remove <app>; `auto` does not bring it back
 #
-# <app> is nanduti, yryvu or tatu. At login, for each app:
+# <app> is nanduti, yryvu, tatu, capydeploy-hub or capydeploy-agent. At login, for each app:
 #   - An account without it gets the latest release in ~/Applications, with its menu entry.
 #   - An account that already has it, there or wherever its menu entry points, keeps that one copy:
 #     it is replaced in place when a newer release is out, unless the file is newer than that
 #     release (a build of the user's own). No second copy is ever added.
 #   - An app the user removed, with the recipe or by deleting the file, stays removed.
+#   - CapyDeploy Agent is only for accounts that ask for it: it is updated, never added.
 #
-# Every download is checked against the key the app's own updater uses.
+# Every download is checked the way the app's own updater does it: against its signing key, or, for
+# CapyDeploy, whose releases are not signed, against the SHA-256 GitHub gives for the file.
 #
 # Exit codes: 0 done or nothing to do, 75 no network (the service retries),
 # 2 a release or its signature is wrong (no retry until the next login).
 set -euo pipefail
 source "${YAGUARETE_HELPERS:-/usr/libexec/yaguarete/app-helpers.sh}"
 
-APPS=(nanduti yryvu tatu)
+APPS=(nanduti yryvu tatu capydeploy-hub capydeploy-agent)
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yaguarete"
 
 # Sets what is particular to one app:
@@ -29,16 +32,22 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/yaguarete"
 #                generic icon
 #   BIN          where a new install goes
 #   FILES        what a copy's file may be called (lower case, extended regex)
-#   ASSET        the AppImage's name in a release (regex), and SIG what its signature adds to it
+#   ASSET        the AppImage's name in a release (regex), and SIG what its signature adds to it,
+#                empty if the releases are not signed
 #   SIGNED_AS    what the signature's trusted comment must say: {tag} and {asset} are filled in.
 #                It names the file, so an older signed release can't stand in for a newer one
 #   ARGS         arguments for the menu entry
 #   PUBKEY       the updater's public key, from the app's repository
 #   OLD_NAME     a menu name the app no longer uses
 #   MARKER       the record that this account already got the app
+#   ON_REQUEST   true if `auto` must not add it to an account that lacks it
 load_app() {
     OLD_NAME=""
     ARGS=""
+    SIG=""
+    SIGNED_AS=""
+    PUBKEY=""
+    ON_REQUEST=false
     MARKER="$STATE_DIR/$1-installed"
     case "$1" in
         nanduti)
@@ -80,6 +89,28 @@ load_app() {
             ARGS=" --run"
             PUBKEY="RWQwMGFnQVY4MMWVaWGd22jeJ3lPvbd6HZHrlDTrwrCJYH1eoos1BUfy"
             ;;
+        capydeploy-hub)
+            NAME="CapyDeploy Hub"
+            REPO="lobinuxsoft/capydeploy"
+            APP_ID="capydeploy-hub"
+            BIN="$YG_APPS_DIR/CapyDeploy_Hub.AppImage"
+            FILES='capydeploy.*hub.*\.appimage'
+            ASSET='^CapyDeploy_Hub\.AppImage$'
+            # Like Tatu, it would offer to move itself.
+            ARGS=" --run"
+            ;;
+        capydeploy-agent)
+            # Opens a port and announces itself on the local network while it runs, so it is the
+            # user's call. It is meant for the handheld that receives the games.
+            NAME="CapyDeploy Agent"
+            REPO="lobinuxsoft/capydeploy"
+            APP_ID="capydeploy-agent"
+            BIN="$YG_APPS_DIR/CapyDeploy_Agent.AppImage"
+            FILES='capydeploy.*agent.*\.appimage'
+            ASSET='^CapyDeploy_Agent\.AppImage$'
+            ARGS=" --run"
+            ON_REQUEST=true
+            ;;
         *)
             yg_err "Unknown app: $1 (expected one of: ${APPS[*]})"
             exit 64
@@ -119,7 +150,7 @@ entry_program() {
 # open links, and say nothing about whether the user has the app in the menu.
 is_helper_entry() {
     [[ "$1" == *-handler.desktop ]] ||
-        grep -qE '^X-(Shadertoy-Wallpapers-Written-By-App|Yryvu-Generated)=true' "$1"
+        grep -qE '^X-(Shadertoy-Wallpapers-Written-By-App|Yryvu-Generated|CapyDeploy-Generated)=true' "$1"
 }
 
 # Whether a program is this app: by its file name, or because the app's own entry starts it.
@@ -218,9 +249,14 @@ clean_work() {
 # only 60 s with no answer or no data stops it.
 fetch() { curl -fsSL --retry 3 --connect-timeout 60 --speed-limit 1 --speed-time 60 "$@"; }
 
-# Whether file $1 is the release's AppImage, by the signature already in $WORK.
+# Whether file $1 is the release's AppImage: by the signature already in $WORK or, if the releases
+# are not signed, by $PROOF, its SHA-256.
 is_release() {
     local verified
+    if [[ -z "$SIG" ]]; then
+        [[ "sha256:$(sha256sum "$1" | cut -d' ' -f1)" == "$PROOF" ]]
+        return
+    fi
     verified=$(minisign -V -P "$PUBKEY" -m "$1" -x "$WORK/app.minisig" 2>&1) || return 1
     grep -qF "$SIGNED" <<<"$verified"
 }
@@ -228,24 +264,26 @@ is_release() {
 # Brings the file $1 to the latest release, creating it if needed. With $2 = auto, a file changed
 # after that release was uploaded is left alone: it is that release, or a build of the user's own.
 update_file() {
-    local target="$1" mode="${2:-}" releases release tag asset url sig_url uploaded
+    local target="$1" mode="${2:-}" releases release tag asset url uploaded
     if ! releases=$(fetch "https://api.github.com/repos/$REPO/releases?per_page=10"); then
         yg_warn "$NAME: could not reach GitHub; try again later."
         return 75
     fi
-    # The newest release that has its AppImage and signature: a release is published some minutes
-    # before its files are.
+    # The newest release that has its AppImage and what proves it: a release is published some
+    # minutes before its files are.
     release=$(jq -r --arg asset "$ASSET" --arg sig "$SIG" '
         first(.[] | select((.draft or .prerelease) | not) | . as $r
               | .assets[] | select(.state == "uploaded" and (.name | test($asset))) | . as $a
-              | $r.assets[] | select(.state == "uploaded" and .name == $a.name + $sig)
-              | [$r.tag_name, $a.name, $a.browser_download_url, .browser_download_url, $a.updated_at])
+              | (if $sig == "" then ($a.digest // "") | select(startswith("sha256:"))
+                 else $r.assets[] | select(.state == "uploaded" and .name == $a.name + $sig)
+                      | .browser_download_url end)
+              | [$r.tag_name, $a.name, $a.browser_download_url, ., $a.updated_at])
         | @tsv' <<<"$releases") || release=""
     if [[ -z "$release" ]]; then
-        yg_err "$NAME: no release has a signed AppImage."
+        yg_err "$NAME: no release has an AppImage that can be checked."
         return 2
     fi
-    IFS=$'\t' read -r tag asset url sig_url uploaded <<<"$release"
+    IFS=$'\t' read -r tag asset url PROOF uploaded <<<"$release"
 
     if [[ "$mode" == auto && -f "$target" ]] &&
         (($(stat -c %Y "$target") >= $(date -d "$uploaded" +%s))); then
@@ -257,15 +295,17 @@ update_file() {
     WORK=$(mktemp -d "$(dirname "$target")/.yaguarete-app.XXXXXX")
     SIGNED="${SIGNED_AS//\{tag\}/$tag}"
     SIGNED="${SIGNED//\{asset\}/$asset}"
-    if ! fetch -o "$WORK/sig" "$sig_url"; then
-        yg_warn "$NAME: the download did not finish; try again later."
-        return 75
-    fi
-    # Tauri publishes the minisign signature encoded in base64.
-    if [[ "$SIG" == .sig ]]; then
-        base64 -d "$WORK/sig" > "$WORK/app.minisig" || true
-    else
-        mv "$WORK/sig" "$WORK/app.minisig"
+    if [[ -n "$SIG" ]]; then
+        if ! fetch -o "$WORK/sig" "$PROOF"; then
+            yg_warn "$NAME: the download did not finish; try again later."
+            return 75
+        fi
+        # Tauri publishes the minisign signature encoded in base64.
+        if [[ "$SIG" == .sig ]]; then
+            base64 -d "$WORK/sig" > "$WORK/app.minisig" || true
+        else
+            mv "$WORK/sig" "$WORK/app.minisig"
+        fi
     fi
 
     if [[ -f "$target" ]] && is_release "$target"; then
@@ -287,7 +327,7 @@ update_file() {
         return 75
     fi
     if ! is_release "$WORK/app.AppImage"; then
-        yg_err "$NAME: the signature of $asset does not match the app's key; nothing was changed."
+        yg_err "$NAME: $asset is not the file its release says; nothing was changed."
         return 2
     fi
     chmod 0755 "$WORK/app.AppImage"
@@ -312,7 +352,7 @@ auto_app() {
         [[ -e "$MARKER" ]] || mark found
     elif [[ -e "$MARKER" ]]; then
         yg_info "$NAME was removed by the user; leaving it that way."
-    else
+    elif ! $ON_REQUEST; then
         update_file "$BIN" auto
         COPY="$BIN"
         ensure_entry

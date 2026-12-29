@@ -26,7 +26,7 @@ def containerfile():
         f"FROM {source}\n"
         "RUN rm -rf /usr/share/fonts/firacode-nerd-fonts\n"
         "COPY week53.rpm /week53.rpm\n"
-        "RUN rpm -i /week53.rpm && rm /week53.rpm && rpm -q --changelog week53\n" + step
+        "RUN rpm -i --nosignature /week53.rpm && rm /week53.rpm && rpm -q --changelog week53\n" + step
     )
 
 

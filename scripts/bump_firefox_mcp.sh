@@ -62,8 +62,11 @@ if [ "$url" != "$(current_url firefox-mcp.tgz)" ]; then
     changes+=("firefox-mcp ${version}")
 fi
 
-# geckodriver, from GitHub releases
-release=$(curl -fsSL https://api.github.com/repos/mozilla/geckodriver/releases/latest)
+# geckodriver, from GitHub releases. The token goes through stdin, so it never
+# shows up in a command line; without one, the API answers 403 after 60
+# requests an hour from one address, and CI runners share theirs.
+release=$(printf '%s' "${GH_TOKEN:+Authorization: Bearer $GH_TOKEN}" | curl -fsSL -H @- \
+    https://api.github.com/repos/mozilla/geckodriver/releases/latest)
 asset=$(jq -er '.assets[] | select(.name | endswith("-linux64.tar.gz"))' <<< "$release")
 url=$(jq -er .browser_download_url <<< "$asset")
 if [ "$url" != "$(current_url geckodriver.tar.gz)" ]; then

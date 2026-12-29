@@ -34,8 +34,8 @@ def containerfile():
         " sort -u -t: -k1,1 -o /etc/group /etc/group; sort -u -t: -k1,1 -o /etc/passwd /etc/passwd;"
         " rpm -q bash\n"
         "RUN rm -rf /usr/share/fonts/firacode-nerd-fonts\n"
-        "COPY week53.rpm /week53.rpm\n"
-        "RUN rpm -i --nosignature /week53.rpm && rm /week53.rpm && rpm -q --changelog week53\n" + step
+        "COPY week53.rpm zlast.rpm /\n"
+        "RUN rpm -i --nosignature /week53.rpm && rpm -i --nosignature /zlast.rpm && rm /week53.rpm /zlast.rpm && rpm -q --changelog week53\n" + step
     )
 
 

@@ -67,6 +67,11 @@ jobs:
           EOF
           rpmbuild -bb --define "_rpmformat 4" --define "_topdir $PWD/rpmbuild" week53.spec
           cp rpmbuild/RPMS/noarch/week53-*.rpm cache/final/week53.rpm
+          # ludos gives each package the changelog of the one before it and drops
+          # the last one, so week53 must not be the last.
+          sed 's/week53/zlast/g' week53.spec > zlast.spec
+          rpmbuild -bb --define "_rpmformat 4" --define "_topdir $PWD/rpmbuild" zlast.spec
+          cp rpmbuild/RPMS/noarch/zlast-*.rpm cache/final/zlast.rpm
           rpm -qp --qf "[%{FILESIZES} %{FILENAMES}\n]" cache/final/week53.rpm | tee sizes; ! grep -q none sizes
       - name: Pull the published image
         run: scripts/retry.sh 3 podman pull -q ghcr.io/lobinuxsoft/yaguareteos:test

@@ -78,22 +78,22 @@ postprocess: |
   }
 
   # FiraCode Nerd Font (ligatures for kitty, Nerd Font glyphs for
-  # Powerlevel10k): latest release, checked against GitHub's asset digest.
+  # Powerlevel10k): latest release, checked against the checksums published
+  # with it. Not through api.github.com: it answers 403 after 60 requests an
+  # hour from one address, and CI runners share theirs.
   firacode_tmp="/tmp/FiraCode.tar.xz"
   firacode_dest="/usr/share/fonts/firacode-nerd-fonts"
-  fetch -o "${firacode_tmp}.json" \
-      https://api.github.com/repos/ryanoasis/nerd-fonts/releases/latest
-  firacode_asset="$(jq -er '.assets[] | select(.name == "FiraCode.tar.xz")
-              | select(.digest | startswith("sha256:"))
-              | "\(.browser_download_url) \(.digest | ltrimstr("sha256:"))"' \
-      "${firacode_tmp}.json")"
+  firacode_url="https://github.com/ryanoasis/nerd-fonts/releases/latest/download"
+  fetch -o "${firacode_tmp}.sums" "${firacode_url}/SHA-256.txt"
+  firacode_sum="$(awk '$2 == "FiraCode.tar.xz" { print $1 }' "${firacode_tmp}.sums")"
+  [[ "$firacode_sum" =~ ^[0-9a-f]{64}$ ]]
 
-  fetch -o "$firacode_tmp" "${firacode_asset% *}"
-  echo "${firacode_asset#* }  ${firacode_tmp}" | sha256sum --check --strict
+  fetch -o "$firacode_tmp" "${firacode_url}/FiraCode.tar.xz"
+  echo "${firacode_sum}  ${firacode_tmp}" | sha256sum --check --strict
 
   mkdir -p "$firacode_dest"
   tar -xJf "$firacode_tmp" -C "$firacode_dest" --no-same-owner
-  rm -f "$firacode_tmp" "${firacode_tmp}.json" "${firacode_dest}/README.md"
+  rm -f "$firacode_tmp" "${firacode_tmp}.sums" "${firacode_dest}/README.md"
   chmod 0644 "${firacode_dest}"/*
 
   install -Dm0644 /files/yaguarete-apps-files/09-yaguarete-firacode-dir.conf \

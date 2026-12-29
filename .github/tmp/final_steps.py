@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import yaml
 from ludos import bootc
 from ludos.build import _postprocess_step
+from ludos.logging import configure_logging
 
 root = Path.cwd()
 work = root / "cache" / "final"
@@ -24,6 +25,14 @@ def containerfile():
     step = _postprocess_step("base/yaguarete-apps", card["postprocess"], True, False, "", env)
     (work / "Containerfile").write_text(
         f"FROM {source}\n"
+        # The published image went through the OSTree import already: put back
+        # what that moves, so it looks like the one ludos has just built.
+        "RUN set -eux; rm -rf /usr/lib/sysimage/rpm-ostree-base-db /usr/lib/sysimage/rpm"
+        " /usr/lib/rpm/macros.d/macros.rpm-ostree; mv /usr/share/rpm /usr/lib/sysimage/rpm;"
+        " cat /usr/lib/passwd >> /etc/passwd; cat /usr/lib/group >> /etc/group;"
+        " rm /usr/lib/passwd /usr/lib/group; ls -ld /var/lib/selinux /etc/selinux/targeted/* || true;"
+        " sort -u -t: -k1,1 -o /etc/group /etc/group; sort -u -t: -k1,1 -o /etc/passwd /etc/passwd;"
+        " rpm -q bash\n"
         "RUN rm -rf /usr/share/fonts/firacode-nerd-fonts\n"
         "COPY week53.rpm /week53.rpm\n"
         "RUN rpm -i --nosignature /week53.rpm && rm /week53.rpm && rpm -q --changelog week53\n" + step
@@ -39,6 +48,7 @@ def export():
     return bootc._export_bootc_images((root / "YaguareteOS.yml",), (metadata,), (result,))
 
 
+configure_logging()
 if sys.argv[1] == "containerfile":
     containerfile()
 elif sys.argv[1] == "export":

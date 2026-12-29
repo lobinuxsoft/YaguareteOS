@@ -69,6 +69,11 @@ jobs:
           cp rpmbuild/RPMS/noarch/week53-*.rpm cache/final/week53.rpm
       - name: Pull the published image
         run: scripts/retry.sh 3 podman pull -q ghcr.io/lobinuxsoft/yaguareteos:test
+      - name: Plasma in Fedora against our KWin
+        run: |
+          grep -m1 ^Version: cards/de/kde/kwin/kwin.spec
+          podman run --rm ghcr.io/lobinuxsoft/yaguareteos:test dnf -q repoquery \
+              --releasever 45 --latest-limit 1 --qf '%{name} %{version} %{repoid}\n' plasma-workspace kwin || true
       - name: Whole yaguarete-apps step
         run: |
           venv/bin/python -I .github/tmp/final_steps.py containerfile

@@ -40,6 +40,9 @@ jobs:
       - name: Install ludos
         run: scripts/retry.sh 3 ./ludos/prepare.sh images
 
+      - name: Make room for week 53 in ludos
+        run: scripts/ludos-week-53.sh
+
       - name: Free disk space
         run: |
           df -h
